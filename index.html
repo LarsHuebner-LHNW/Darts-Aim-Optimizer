@@ -1,0 +1,2912 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f3ed">
+  <title>Darts Aim Optimizer</title>
+  <meta name="description" content="Find the five best places to aim on a dartboard for your throw pattern. Simulate scores or measure your spread from real throws.">
+  <link rel="license" href="https://www.mozilla.org/MPL/2.0/">
+<style>
+/* SPDX-License-Identifier: MPL-2.0 */
+:root {
+  color-scheme: light;
+  --paper: #f3f3ec;
+  --surface: #fffef9;
+  --ink: #1d3129;
+  --muted: #52635a;
+  --line: #dce1d7;
+  --forest: #19533d;
+  font-family: Inter, Roboto, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input, select { font: inherit; color: inherit; }
+button, select, summary, input[type=range] { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible {
+  outline: 3px solid #408b65;
+  outline-offset: 3px;
+}
+[hidden] { display: none !important; }
+.app-shell { max-width: 1250px; margin: auto; padding: 0 clamp(16px, 3.5vw, 52px) 20px; }
+.topbar { min-height: 92px; display: flex; justify-content: space-between; align-items: center; gap: 20px; border-bottom: 1px solid var(--line); }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.055em; font-weight: 720; line-height: 1.12; }
+h2 { font-size: 21px; line-height: 1.18; letter-spacing: -.035em; font-weight: 660; }
+.mode-bar { display: flex; flex-wrap: wrap; padding: 4px; background: #e4e8df; border-radius: 12px; }
+.mode-button { flex: 1 1 auto; border: 0; background: transparent; padding: 11px 15px; border-radius: 9px; color: #475b50; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.mode-button[aria-pressed=true] { color: white; background: var(--forest); box-shadow: 0 2px 6px #213c241a; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); align-items: start; gap: clamp(14px, 2vw, 26px); margin-top: 21px; }
+.board-column, .controls-column { min-width: 0; }
+.controls-column { display: flex; flex-direction: column; gap: 14px; }
+.board-card, .result-card, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 3px 12px #20342606; }
+.board-card { overflow: hidden; }
+.board-heading { padding: 18px 22px 4px; }
+.board-hint, .rank-intro { color: var(--muted); line-height: 1.5; font-size: 13px; }
+.board-stage { display: grid; place-items: center; padding: 0 10px 6px; background: radial-gradient(ellipse at center, #f3f2e8 0%, var(--surface) 72%); }
+#board { display: block; width: min(100%, clamp(340px, 55vh, 590px)); height: auto; aspect-ratio: 1; cursor: crosshair; }
+#board.zoomed { cursor: grab; }
+#board.zoomed:active { cursor: grabbing; }
+.board-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.board-zoom { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; padding: 6px 9px; min-height: 40px; border: 1px solid var(--line); border-radius: 7px; color: var(--forest); background: #fff; font-size: 11px; font-weight: 650; }
+.board-zoom[aria-pressed="true"] { color: white; border-color: var(--forest); background: var(--forest); }
+.board-zoom { font-size: 13px; }
+.zoom-hint { color: var(--forest); font-size: 12px; }
+.zoom-hint:not([hidden]) { display: inline-block; }
+.overlay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 17px; padding: 14px 22px; background: #f8f9f2; border-top: 1px solid var(--line); }
+.switch-row { display: inline-flex; gap: 9px; align-items: center; min-height: 24px; cursor: pointer; }
+.switch-row input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.switch { width: 33px; height: 19px; position: relative; border-radius: 20px; background: #bcc7bd; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #162b2330; }
+.switch-row input:checked + .switch { background: var(--forest); }
+.switch-row input:checked + .switch::after { transform: translateX(14px); }
+.switch-row input:focus-visible + .switch { outline: 3px solid #408b65; outline-offset: 3px; }
+.switch-copy strong { font-size: 13px; font-weight: 600; }
+.overlay-divider { height: 18px; width: 1px; background: var(--line); }
+.result-card { margin-top: 14px; padding: 18px 22px; display: grid; grid-template-columns: 1fr 1px 1.1fr; gap: 12px 20px; align-items: center; font-variant-numeric: tabular-nums; }
+.score-line { display: flex; align-items: baseline; gap: 7px; }
+.score-value { color: var(--forest); font-size: clamp(32px, 4vw, 48px); line-height: 1; font-weight: 720; letter-spacing: -.06em; }
+.score-unit, .coordinate-value, .metric-label, .score-caption, .sample-info { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.score-caption { margin-top: 5px; }
+.result-divider { background: var(--line); width: 1px; height: 46px; }
+.expected-value { font-size: 24px; font-weight: 650; letter-spacing: -.035em; display: block; }
+.sample-info { display: block; }
+.result-coordinate { grid-column: 1/-1; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; border-top: 1px solid var(--line); padding-top: 10px; }
+.result-coordinate strong { font-size: 14px; }
+.coordinate-value { margin-left: auto; }
+.panel { padding: 20px 22px; }
+.panel-heading { margin-bottom: 14px; }
+.field-group { margin-top: 13px; min-width: 0; }
+label, summary { font-size: 13px; }
+.field-group > label, .label-line label { display: block; margin-bottom: 6px; font-weight: 610; }
+input[type=number], select { width: 100%; min-height: 38px; border: 1px solid #bcc8bd; border-radius: 7px; background: white; padding: 6px 10px; font-size: 14px; }
+input[type=number] { font-variant-numeric: tabular-nums; }
+.input-with-unit, .radius-input-row { position: relative; }
+.input-with-unit input, .radius-input-row input { padding-right: 64px; }
+.input-unit { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); pointer-events: none; font-size: 12px; color: var(--muted); }
+.range-input { width: 100%; margin: 10px 0 0; accent-color: var(--forest); }
+.range-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+.field-group > .preset-label { margin: 10px 0 5px; font-weight: 500; font-size: 12px; }
+.preset-select { background-color: #f6f8f1; }
+.field-help { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.advanced-settings { margin-top: 15px; border-top: 1px solid var(--line); }
+.advanced-settings summary { padding: 13px 0 0; font-weight: 650; color: var(--forest); }
+.method-notes p { font-size: 13px; line-height: 1.5; margin-top: 9px; color: var(--muted); }
+.license-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
+.axes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.section-rule { border-top: 1px solid var(--line); margin-top: 17px; }
+.sampling-row { display: grid; grid-template-columns: minmax(0,1fr) 40px; align-items: end; gap: 8px; }
+.icon-button { height: 38px; border-radius: 7px; font-size: 21px; color: var(--forest); background: #edf2e9; border: 1px solid #bdcbbf; }
+button:disabled, select:disabled { opacity: .58; cursor: default; }
+.rank-panel { order: -1; }
+.primary-button { width: 100%; margin-top: 11px; padding: 10px 14px; display: flex; justify-content: space-between; font-weight: 600; border: 0; border-radius: 8px; color: white; background: var(--forest); }
+.rank-status { font-size: 12px; margin-top: 8px; color: var(--muted); }
+.rank-list { display: grid; gap: 6px; }
+.rank-list:not(:empty) { margin-top: 12px; }
+.rank-result { display: grid; align-items: center; grid-template-columns: 23px 1fr auto; gap: 10px; padding: 8px 11px; font-size: 14px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.rank-result[aria-pressed=true] { border-color: #729a7f; background: #edf4e9; }
+.rank-number { border-radius: 50%; background: #e0e9dd; line-height: 23px; text-align: center; font-size: 12px; font-weight: 650; }
+.rank-score { font-variant-numeric: tabular-nums; color: var(--forest); font-weight: 600; }
+.calibration-panel .secondary-button:disabled { opacity: .46; cursor: default; }
+.calibration-panel > .panel-heading { margin-bottom: 8px; }
+.calibration-instructions { color: var(--muted); font-size: 13px; line-height: 1.55; }
+.calibration-progress { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 15px; padding: 12px 14px; background: #f0f4ed; border-radius: 9px; }
+.calibration-count { display: grid; gap: 2px; min-width: max-content; color: var(--forest); }
+.calibration-count output { font-size: 23px; font-weight: 720; font-variant-numeric: tabular-nums; }
+.calibration-count span { color: var(--muted); font-size: 10px; }
+.cal-status { color: #52635a; font-size: 12px; line-height: 1.4; text-align: right; }
+.calibration-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.secondary-button { min-height: 38px; padding: 8px 11px; border: 1px solid #cdd8cd; border-radius: 7px; color: var(--forest); background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+.secondary-button:hover { background: #f2f6ef; border-color: #9eb4a1; }
+.apply-recording button:enabled { color: #fff; background: var(--forest); }
+#cal-storage { margin-top: 15px; }
+.coordinate-entry { margin-top: 8px; }
+.coordinate-entry h3, .calibration-fit h3 { margin: 0; color: var(--ink); font-size: 14px; letter-spacing: -.015em; }
+.coordinate-entry > p { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.coordinate-inputs { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 9px; }
+.coordinate-inputs .field-group { margin-top: 10px; }
+.coordinate-inputs .secondary-button { margin-bottom: 0; }
+.calibration-density { margin-top: 14px; }
+.calibration-fit { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.calibration-fit .panel-heading { margin-bottom: 10px; }
+.fit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.fit-grid > div { padding: 10px 11px; border: 1px solid #e6eae2; border-radius: 7px; background: #fbfcf8; }
+.fit-grid dt { color: var(--muted); font-size: 10px; }
+.fit-grid dd { margin: 4px 0 0; color: var(--forest); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cal-fit-summary { margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.player-note { padding: 9px 10px; margin-top: 11px; color: #52635a; background: #eff4ed; border-radius: 7px; font-size: 11px; line-height: 1.45; }
+.footer-note { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; color: var(--muted); font-size: 12px; }
+.layout-switch { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--forest); background: var(--surface); }
+.layout-switch:hover, .board-zoom:hover:not([aria-pressed=true]) { background: #edf4e9; }
+.device-icon { display: block; position: relative; width: 13px; height: 21px; border: 2px solid currentColor; border-radius: 4px; }
+.device-icon::after { content: ""; position: absolute; width: 5px; height: 2px; left: 50%; bottom: 1px; transform: translateX(-50%); background: currentColor; border-radius: 2px; }
+html[data-layout="mobile"] .device-icon { width: 23px; height: 16px; margin-bottom: 4px; border-radius: 3px; }
+html[data-layout="mobile"] .device-icon::after { width: 13px; bottom: -6px; }
+.mobile-mode-select, .mobile-panel-switch, .mobile-record-summary { display: none; }
+.mobile-record-summary { color: var(--forest); font-size: 12px; font-weight: 600; }
+.mobile-panel-switch { border: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* A manually chosen desktop layout keeps its controls usable at narrow widths. */
+html[data-layout="desktop"] .topbar h1 { margin-right: auto; }
+
+/* Mobile mode works at any viewport width and stays compact on large screens. */
+html[data-layout="mobile"] body { overflow-x: hidden; }
+html[data-layout="mobile"] .app-shell { width: min(100%, 680px); height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: env(safe-area-inset-top) max(15px, env(safe-area-inset-right)) calc(76px + env(safe-area-inset-bottom)) max(15px, env(safe-area-inset-left)); margin-inline: auto; }
+html[data-layout="mobile"] .topbar { min-height: 58px; height: auto; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding-block: 9px; }
+html[data-layout="mobile"] .topbar h1 { font-size: 19px; }
+html[data-layout="mobile"] .mode-bar { display: none; }
+html[data-layout="mobile"] .mobile-mode-select { display: block; margin-top: 10px; }
+html[data-layout="mobile"] input[type=number], html[data-layout="mobile"] select { font-size: 16px; }
+html[data-layout="mobile"] #mobile-mode { min-height: 44px; font-weight: 650; color: var(--forest); }
+html[data-layout="mobile"] .workspace { display: block; min-width: 0; margin-top: 10px; overflow-y: auto; overscroll-behavior-y: contain; }
+html[data-layout="mobile"][data-panel="settings"] .board-column { display: none; }
+html[data-layout="mobile"][data-panel="board"] .controls-column { display: none; }
+html[data-layout="mobile"] .panel { padding: 17px 16px; }
+html[data-layout="mobile"] #board { width: min(100%, 540px, max(240px, 54dvh)); }
+html[data-layout="mobile"] .board-zoom { min-height: 44px; padding-inline: 11px; }
+html[data-layout="mobile"] .board-stage { padding: 0 4px 4px; }
+html[data-layout="mobile"] .board-heading { padding: 13px 15px 7px; }
+html[data-layout="mobile"] .result-card { margin-top: 9px; padding: 14px 15px; }
+html[data-layout="mobile"] .overlay-controls { padding: 11px 15px; }
+html[data-layout="mobile"] #mobile-record-summary:not([hidden]) { display: block; margin: 9px 5px 0; padding: 9px 11px; background: #f0f4ed; border-radius: 7px; }
+html[data-layout="mobile"] .mobile-panel-switch { position: fixed; z-index: 20; left: max(15px, env(safe-area-inset-left)); right: max(15px, env(safe-area-inset-right)); max-width: 650px; margin-inline: auto; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; min-height: 52px; align-items: center; justify-content: space-between; padding: 0 17px; border-radius: 11px; color: white; background: var(--forest); box-shadow: 0 5px 18px #17291a28; font-weight: 650; font-size: 14px; }
+html[data-layout="mobile"][data-panel="board"] .panel-switch-icon::after { content: "↑"; }
+html[data-layout="mobile"][data-panel="settings"] .panel-switch-icon::after { content: "↓"; }
+html[data-layout="mobile"] .footer-note { display: none; }
+html[data-layout="mobile"] .coordinate-inputs { grid-template-columns: 1fr 1fr; }
+html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1/-1; }
+
+@media (max-width: 880px) {
+  html[data-layout="desktop"] .topbar { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding-block: 10px; }
+  html[data-layout="desktop"] .layout-switch { grid-column: 2; grid-row: 1; }
+  html[data-layout="desktop"] .mode-bar { grid-column: 1/-1; }
+  html[data-layout="desktop"] .workspace { grid-template-columns: minmax(318px, 1.6fr) minmax(290px, 1fr); overflow-x: auto; padding-bottom: 5px; }
+  html[data-layout="desktop"] .footer-note { flex-wrap: wrap; }
+}
+@media (max-width: 400px) {
+  .app-shell { padding-inline: 10px; }
+  .mode-button { padding-inline: 8px; }
+  .coordinate-inputs { grid-template-columns: 1fr 1fr; }
+  .coordinate-inputs .secondary-button { grid-column: 1 / -1; }
+  .calibration-progress { align-items: flex-start; flex-direction: column; }
+  .cal-status { text-align: left; }
+  .result-card { gap: 9px 11px; }
+  .overlay-controls { gap: 12px; }
+}
+
+</style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <h1>Darts Aim Optimizer</h1>
+      <div class="mode-bar" role="group" aria-label="Choose simulator mode">
+          <button class="mode-button" id="mode-aim" type="button" aria-pressed="true">
+            Choose aim point
+          </button>
+          <button class="mode-button" id="mode-rank" type="button" aria-pressed="false">
+            Find best targets
+          </button>
+          <button class="mode-button" id="mode-calibrate" type="button" aria-pressed="false">
+            Aim determination
+          </button>
+      </div>
+      <button id="layout-switch" class="layout-switch" type="button" aria-label="Switch to mobile layout" title="Switch to mobile layout"><span class="device-icon" aria-hidden="true"></span></button>
+    </header>
+    <div class="mobile-mode-select">
+      <label class="visually-hidden" for="mobile-mode">Simulator mode</label>
+      <select id="mobile-mode" aria-label="Simulator mode">
+        <option value="aim">Choose aim point</option>
+        <option value="rank">Find best targets</option>
+        <option value="calibrate">Aim determination</option>
+      </select>
+    </div>
+    <div class="workspace">
+      <section class="board-column" aria-label="Dartboard and score">
+        <section class="board-card" aria-label="Interactive dartboard">
+          <div class="board-heading">
+            <div>
+              <p id="board-hint" class="board-hint">Click the board to choose where to aim.</p>
+              <span id="zoom-hint" class="zoom-hint" hidden>Hold and drag to pan.</span>
+            </div>
+            <button id="board-zoom" class="board-zoom" type="button" aria-pressed="false" aria-label="4× board zoom" title="Zoom board 4×"><span>4× zoom</span></button>
+          </div>
+          <div class="board-stage">
+            <canvas id="board" aria-label="Interactive dartboard. Click a point to set the aim location." role="img" tabindex="0">
+              Interactive dartboard. Use the controls below if canvas is unavailable.
+            </canvas>
+          </div>
+          <div class="overlay-controls" aria-label="Board overlays">
+            <label class="switch-row" for="density">
+              <input id="density" type="checkbox" checked>
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-copy"><strong>Hit density</strong></span>
+            </label>
+            <span class="overlay-divider" aria-hidden="true"></span>
+            <label class="switch-row" for="hits">
+              <input id="hits" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-copy"><strong>Individual hits</strong></span>
+            </label>
+          </div>
+        </section>
+
+
+        <section class="result-card" aria-label="Score result" aria-live="polite">
+          <div class="result-main">
+            <div class="score-line"><output id="score-value" class="score-value">—</output><span class="score-unit">pts</span></div>
+            <p id="score-caption" class="score-caption">Choose an aim point to calculate your average.</p>
+          </div>
+          <div class="result-divider" aria-hidden="true"></div>
+          <div class="result-detail">
+            <span id="expected-label" class="metric-label">Expected points per dart</span>
+            <output id="expected-value" class="expected-value">—</output>
+            <span id="sample-info" class="sample-info">Waiting for a throw setting</span>
+          </div>
+          <div class="result-coordinate">
+            <span class="metric-label">Aim point</span><strong id="aim-label">—</strong>
+            <span id="coord-value" class="coordinate-value">Click anywhere on the board</span>
+          </div>
+        </section>
+        <p id="mobile-record-summary" class="mobile-record-summary" aria-live="polite" hidden>0 darts recorded</p>
+      </section>
+
+      <aside id="settings-column" class="controls-column" aria-label="Throw settings and target rankings" tabindex="-1">
+        <section id="calibration-panel" class="panel calibration-panel" aria-labelledby="calibration-title" hidden>
+          <div class="panel-heading"><h2 id="calibration-title">Measure your throw</h2></div>
+          <p class="calibration-instructions">Aim every dart at the inner bull and mark each landing once. Keep recording after the first ten to refine your profile.</p>
+          <div class="calibration-progress" aria-live="polite">
+            <div class="calibration-count"><output id="cal-count">0</output><span>darts recorded</span></div>
+            <p id="cal-status" class="cal-status"></p>
+          </div>
+          <div class="calibration-actions">
+            <button id="cal-undo" type="button" class="secondary-button">Undo last hit</button>
+            <button id="cal-reset" type="button" class="secondary-button">Clear all hits</button>
+          </div>
+          <div id="cal-fit" class="calibration-fit" hidden>
+            <div class="panel-heading"><h3>Fitted throw profile</h3></div>
+            <dl class="fit-grid">
+              <div><dt>Model</dt><dd id="cal-model">—</dd></div>
+              <div><dt>50% radius</dt><dd id="cal-radius">—</dd></div>
+              <div><dt>Average landing offset</dt><dd id="cal-offset">—</dd></div>
+              <div><dt>Axis standard deviations</dt><dd id="cal-axes">—</dd></div>
+            </dl>
+            <p id="cal-fit-summary" class="cal-fit-summary"></p>
+          </div>
+          <label class="switch-row calibration-density" for="cal-density">
+            <input id="cal-density" type="checkbox" disabled>
+            <span class="switch" aria-hidden="true"></span>
+            <span class="switch-copy"><strong>Show fitted hit density</strong></span>
+          </label>
+          <div class="calibration-actions apply-recording">
+            <button id="cal-simulate" type="button" class="secondary-button">Simulate my throw</button>
+            <button id="cal-rank" type="button" class="secondary-button">Find best targets</button>
+          </div>
+          <details class="advanced-settings"><summary>Enter a landing by coordinates</summary>
+            <form id="cal-entry" class="coordinate-entry">
+              <p>Include off-screen misses here. Measure from the bull in millimetres, with positive X to the right and positive Y up.</p>
+              <div class="coordinate-inputs">
+                <div class="field-group"><label for="cal-x">X position (mm)</label><input id="cal-x" name="x" type="number" step="any" required inputmode="decimal"></div>
+                <div class="field-group"><label for="cal-y">Y position (mm)</label><input id="cal-y" name="y" type="number" step="any" required inputmode="decimal"></div>
+                <button type="submit" id="cal-record" class="secondary-button">Record hit</button>
+              </div>
+            </form>
+          </details>
+          <p class="field-help" id="cal-storage"></p>
+        </section>
+        <section class="panel settings-panel" aria-labelledby="settings-title">
+          <div class="panel-heading">
+            <h2 id="settings-title">Spread &amp; simulation</h2>
+          </div>
+
+          <div class="field-group">
+            <label for="model-kind">Spread model</label>
+            <select id="model-kind">
+              <option id="player-option" value="player" disabled>My measured throw</option>
+              <option value="circular">Circular Gaussian</option>
+              <option value="elliptical">Elongated Gaussian</option>
+              <option value="skew">Downward-tailed</option>
+            </select>
+          </div>
+
+          <p id="player-note" class="player-note" hidden>Your measured throw profile is active.</p>
+          <div id="manual-spread">
+          <div class="field-group spread-group">
+            <div class="label-line"><label for="radius">50% radius</label></div>
+            <div class="radius-input-row">
+              <input id="radius" type="number" min="1" max="1000" step="any" value="20" inputmode="decimal" aria-describedby="radius-help">
+              <span class="input-unit">mm</span>
+            </div>
+            <input id="radius-slider" class="range-input" type="range" min="0" max="1000" value="0" aria-label="50 percent radius in millimetres">
+            <div class="range-ends"><span>1 mm</span><span>1,000 mm</span></div>
+            <label class="preset-label" for="radius-stops">Precomputed radii</label>
+            <select id="radius-stops" class="preset-select" aria-label="Choose a common 50 percent radius">
+              <option value="">Common spread sizes</option>
+              <option value="2">2 mm</option><option value="5">5 mm</option><option value="10">10 mm</option>
+              <option value="15">15 mm</option><option value="20">20 mm</option><option value="30">30 mm</option>
+              <option value="40">40 mm</option><option value="60">60 mm</option><option value="80">80 mm</option>
+              <option value="120">120 mm</option><option value="200">200 mm</option><option value="400">400 mm</option>
+              <option value="800">800 mm</option>
+            </select>
+            <small id="radius-help" class="field-help">Half the throws land within this distance of their average position.</small>
+            <small id="sigma-note" class="field-help"></small>
+          </div>
+
+          <details class="advanced-settings">
+            <summary>Shape and direction</summary>
+            <div class="advanced-content">
+              <div id="shape-controls" class="field-group shape-control" hidden>
+                <label for="ratio">Axis ratio (Y / X)</label>
+                <div class="input-with-unit"><input id="ratio" type="number" min="0.15" max="6" step="any" value="2"><span class="input-unit">:1</span></div>
+                <small class="field-help">Axis directions are measured before rotation.</small>
+              </div>
+              <div id="axes-controls" class="axes-grid" hidden>
+                <div class="field-group"><label for="sx">X standard deviation</label><div class="input-with-unit"><input id="sx" type="number" min="0.1" max="3000" step="any" value="10"><span class="input-unit">mm</span></div></div>
+                <div class="field-group"><label for="sy">Y standard deviation</label><div class="input-with-unit"><input id="sy" type="number" min="0.1" max="3000" step="any" value="20"><span class="input-unit">mm</span></div></div>
+              </div>
+              <div class="field-group">
+                <label for="angle">Rotation (counterclockwise)</label>
+                <div class="input-with-unit"><input id="angle" type="number" min="-180" max="180" step="any" value="0"><span class="input-unit">degrees</span></div>
+              </div>
+              <div id="skew-controls" class="field-group" hidden>
+                <label for="skew">Downward tail strength</label>
+                <input id="skew" type="number" min="0" max="8" step="any" value="4">
+              </div>
+              <div id="anchor-controls" class="field-group" hidden>
+                <label for="anchor">Point the click marks</label>
+                <select id="anchor"><option value="mean">Average landing position</option><option value="mode">Most likely landing position</option></select>
+                <small class="field-help">For a downward tail, these points differ.</small>
+              </div>
+            </div>
+          </details>
+          </div>
+
+          <div class="section-rule"></div>
+          <div class="field-group">
+            <label for="count">Number of throws</label>
+            <select id="count">
+            <option value="infinity">Infinite · integrated expected score</option>
+              <option value="3">3 throws</option>
+              <option value="30">30 throws</option>
+              <option value="100" selected>100 throws</option>
+              <option value="1000">1,000 throws</option>
+              <option value="10000">10,000 throws</option>
+              <option value="custom">Custom count</option>
+            </select>
+          </div>
+          <div id="custom-count-wrap" class="field-group" hidden>
+            <label for="custom-count">Custom throw count</label>
+            <input id="custom-count" type="number" min="1" max="100000" step="1" value="50" inputmode="numeric">
+          </div>
+          <div class="sampling-row">
+            <div class="field-group sampling-field"><label for="sampler">Throw sequence</label><select id="sampler"><option value="random">Random</option><option value="halton">Halton · evenly spread</option></select></div>
+            <button id="reroll" class="icon-button" type="button" aria-label="Generate a new set of throws" title="Generate a new set of throws">↻</button>
+          </div>
+          <details class="advanced-settings method-notes">
+            <summary>How to read the results</summary>
+            <p><strong>Simulated points</strong> average the selected batch. Random draws use the browser’s random generator. Halton spreads the samples evenly for repeatable comparisons. The ↻ button generates the next batch.</p>
+            <p><strong>Expected points</strong> weight each field’s score by its landing probability. Every miss scores zero. The infinity setting uses numerical integration. Any dots shown there are a sample preview.</p>
+            <p><strong>Hit density</strong> is brightest at the most likely landing position for the current model. The downward-tailed preset illustrates one possible throw pattern. Its 2:1 axis ratio and tail strength of 4 are adjustable.</p>
+          </details>
+        </section>
+
+        <details class="panel method-notes">
+          <summary>License and numerical credits</summary>
+          <p>Darts Aim Optimizer is licensed under the Mozilla Public License 2.0. The readable JavaScript and CSS are included in this page’s source.</p>
+          <p>The normal probability calculation uses Hart’s approximation as described by Graeme West. The inverse calculation uses Peter J. Acklam’s approximation. <a href="https://s2.smu.edu/~aleskovs/emis/sqc2/accuratecumnorm.pdf#page=3">West’s paper</a> · <a href="https://stackedboxes.org/2017/05/01/acklams-normal-quantile-function/">Acklam’s method</a></p>
+          <details class="advanced-settings">
+            <summary>Read the MPL-2.0 license</summary>
+            <pre class="license-text">Mozilla Public License Version 2.0
+==================================
+
+1. Definitions
+--------------
+
+1.1. "Contributor"
+    means each individual or legal entity that creates, contributes to
+    the creation of, or owns Covered Software.
+
+1.2. "Contributor Version"
+    means the combination of the Contributions of others (if any) used
+    by a Contributor and that particular Contributor's Contribution.
+
+1.3. "Contribution"
+    means Covered Software of a particular Contributor.
+
+1.4. "Covered Software"
+    means Source Code Form to which the initial Contributor has attached
+    the notice in Exhibit A, the Executable Form of such Source Code
+    Form, and Modifications of such Source Code Form, in each case
+    including portions thereof.
+
+1.5. "Incompatible With Secondary Licenses"
+    means
+
+    (a) that the initial Contributor has attached the notice described
+        in Exhibit B to the Covered Software; or
+
+    (b) that the Covered Software was made available under the terms of
+        version 1.1 or earlier of the License, but not also under the
+        terms of a Secondary License.
+
+1.6. "Executable Form"
+    means any form of the work other than Source Code Form.
+
+1.7. "Larger Work"
+    means a work that combines Covered Software with other material, in 
+    a separate file or files, that is not Covered Software.
+
+1.8. "License"
+    means this document.
+
+1.9. "Licensable"
+    means having the right to grant, to the maximum extent possible,
+    whether at the time of the initial grant or subsequently, any and
+    all of the rights conveyed by this License.
+
+1.10. "Modifications"
+    means any of the following:
+
+    (a) any file in Source Code Form that results from an addition to,
+        deletion from, or modification of the contents of Covered
+        Software; or
+
+    (b) any new file in Source Code Form that contains any Covered
+        Software.
+
+1.11. "Patent Claims" of a Contributor
+    means any patent claim(s), including without limitation, method,
+    process, and apparatus claims, in any patent Licensable by such
+    Contributor that would be infringed, but for the grant of the
+    License, by the making, using, selling, offering for sale, having
+    made, import, or transfer of either its Contributions or its
+    Contributor Version.
+
+1.12. "Secondary License"
+    means either the GNU General Public License, Version 2.0, the GNU
+    Lesser General Public License, Version 2.1, the GNU Affero General
+    Public License, Version 3.0, or any later versions of those
+    licenses.
+
+1.13. "Source Code Form"
+    means the form of the work preferred for making modifications.
+
+1.14. "You" (or "Your")
+    means an individual or a legal entity exercising rights under this
+    License. For legal entities, "You" includes any entity that
+    controls, is controlled by, or is under common control with You. For
+    purposes of this definition, "control" means (a) the power, direct
+    or indirect, to cause the direction or management of such entity,
+    whether by contract or otherwise, or (b) ownership of more than
+    fifty percent (50%) of the outstanding shares or beneficial
+    ownership of such entity.
+
+2. License Grants and Conditions
+--------------------------------
+
+2.1. Grants
+
+Each Contributor hereby grants You a world-wide, royalty-free,
+non-exclusive license:
+
+(a) under intellectual property rights (other than patent or trademark)
+    Licensable by such Contributor to use, reproduce, make available,
+    modify, display, perform, distribute, and otherwise exploit its
+    Contributions, either on an unmodified basis, with Modifications, or
+    as part of a Larger Work; and
+
+(b) under Patent Claims of such Contributor to make, use, sell, offer
+    for sale, have made, import, and otherwise transfer either its
+    Contributions or its Contributor Version.
+
+2.2. Effective Date
+
+The licenses granted in Section 2.1 with respect to any Contribution
+become effective for each Contribution on the date the Contributor first
+distributes such Contribution.
+
+2.3. Limitations on Grant Scope
+
+The licenses granted in this Section 2 are the only rights granted under
+this License. No additional rights or licenses will be implied from the
+distribution or licensing of Covered Software under this License.
+Notwithstanding Section 2.1(b) above, no patent license is granted by a
+Contributor:
+
+(a) for any code that a Contributor has removed from Covered Software;
+    or
+
+(b) for infringements caused by: (i) Your and any other third party's
+    modifications of Covered Software, or (ii) the combination of its
+    Contributions with other software (except as part of its Contributor
+    Version); or
+
+(c) under Patent Claims infringed by Covered Software in the absence of
+    its Contributions.
+
+This License does not grant any rights in the trademarks, service marks,
+or logos of any Contributor (except as may be necessary to comply with
+the notice requirements in Section 3.4).
+
+2.4. Subsequent Licenses
+
+No Contributor makes additional grants as a result of Your choice to
+distribute the Covered Software under a subsequent version of this
+License (see Section 10.2) or under the terms of a Secondary License (if
+permitted under the terms of Section 3.3).
+
+2.5. Representation
+
+Each Contributor represents that the Contributor believes its
+Contributions are its original creation(s) or it has sufficient rights
+to grant the rights to its Contributions conveyed by this License.
+
+2.6. Fair Use
+
+This License is not intended to limit any rights You have under
+applicable copyright doctrines of fair use, fair dealing, or other
+equivalents.
+
+2.7. Conditions
+
+Sections 3.1, 3.2, 3.3, and 3.4 are conditions of the licenses granted
+in Section 2.1.
+
+3. Responsibilities
+-------------------
+
+3.1. Distribution of Source Form
+
+All distribution of Covered Software in Source Code Form, including any
+Modifications that You create or to which You contribute, must be under
+the terms of this License. You must inform recipients that the Source
+Code Form of the Covered Software is governed by the terms of this
+License, and how they can obtain a copy of this License. You may not
+attempt to alter or restrict the recipients' rights in the Source Code
+Form.
+
+3.2. Distribution of Executable Form
+
+If You distribute Covered Software in Executable Form then:
+
+(a) such Covered Software must also be made available in Source Code
+    Form, as described in Section 3.1, and You must inform recipients of
+    the Executable Form how they can obtain a copy of such Source Code
+    Form by reasonable means in a timely manner, at a charge no more
+    than the cost of distribution to the recipient; and
+
+(b) You may distribute such Executable Form under the terms of this
+    License, or sublicense it under different terms, provided that the
+    license for the Executable Form does not attempt to limit or alter
+    the recipients' rights in the Source Code Form under this License.
+
+3.3. Distribution of a Larger Work
+
+You may create and distribute a Larger Work under terms of Your choice,
+provided that You also comply with the requirements of this License for
+the Covered Software. If the Larger Work is a combination of Covered
+Software with a work governed by one or more Secondary Licenses, and the
+Covered Software is not Incompatible With Secondary Licenses, this
+License permits You to additionally distribute such Covered Software
+under the terms of such Secondary License(s), so that the recipient of
+the Larger Work may, at their option, further distribute the Covered
+Software under the terms of either this License or such Secondary
+License(s).
+
+3.4. Notices
+
+You may not remove or alter the substance of any license notices
+(including copyright notices, patent notices, disclaimers of warranty,
+or limitations of liability) contained within the Source Code Form of
+the Covered Software, except that You may alter any license notices to
+the extent required to remedy known factual inaccuracies.
+
+3.5. Application of Additional Terms
+
+You may choose to offer, and to charge a fee for, warranty, support,
+indemnity or liability obligations to one or more recipients of Covered
+Software. However, You may do so only on Your own behalf, and not on
+behalf of any Contributor. You must make it absolutely clear that any
+such warranty, support, indemnity, or liability obligation is offered by
+You alone, and You hereby agree to indemnify every Contributor for any
+liability incurred by such Contributor as a result of warranty, support,
+indemnity or liability terms You offer. You may include additional
+disclaimers of warranty and limitations of liability specific to any
+jurisdiction.
+
+4. Inability to Comply Due to Statute or Regulation
+---------------------------------------------------
+
+If it is impossible for You to comply with any of the terms of this
+License with respect to some or all of the Covered Software due to
+statute, judicial order, or regulation then You must: (a) comply with
+the terms of this License to the maximum extent possible; and (b)
+describe the limitations and the code they affect. Such description must
+be placed in a text file included with all distributions of the Covered
+Software under this License. Except to the extent prohibited by statute
+or regulation, such description must be sufficiently detailed for a
+recipient of ordinary skill to be able to understand it.
+
+5. Termination
+--------------
+
+5.1. The rights granted under this License will terminate automatically
+if You fail to comply with any of its terms. However, if You become
+compliant, then the rights granted under this License from a particular
+Contributor are reinstated (a) provisionally, unless and until such
+Contributor explicitly and finally terminates Your grants, and (b) on an
+ongoing basis, if such Contributor fails to notify You of the
+non-compliance by some reasonable means prior to 60 days after You have
+come back into compliance. Moreover, Your grants from a particular
+Contributor are reinstated on an ongoing basis if such Contributor
+notifies You of the non-compliance by some reasonable means, this is the
+first time You have received notice of non-compliance with this License
+from such Contributor, and You become compliant prior to 30 days after
+Your receipt of the notice.
+
+5.2. If You initiate litigation against any entity by asserting a patent
+infringement claim (excluding declaratory judgment actions,
+counter-claims, and cross-claims) alleging that a Contributor Version
+directly or indirectly infringes any patent, then the rights granted to
+You by any and all Contributors for the Covered Software under Section
+2.1 of this License shall terminate.
+
+5.3. In the event of termination under Sections 5.1 or 5.2 above, all
+end user license agreements (excluding distributors and resellers) which
+have been validly granted by You or Your distributors under this License
+prior to termination shall survive termination.
+
+************************************************************************
+*                                                                      *
+*  6. Disclaimer of Warranty                                           *
+*  -------------------------                                           *
+*                                                                      *
+*  Covered Software is provided under this License on an "as is"       *
+*  basis, without warranty of any kind, either expressed, implied, or  *
+*  statutory, including, without limitation, warranties that the       *
+*  Covered Software is free of defects, merchantable, fit for a        *
+*  particular purpose or non-infringing. The entire risk as to the     *
+*  quality and performance of the Covered Software is with You.        *
+*  Should any Covered Software prove defective in any respect, You     *
+*  (not any Contributor) assume the cost of any necessary servicing,   *
+*  repair, or correction. This disclaimer of warranty constitutes an   *
+*  essential part of this License. No use of any Covered Software is   *
+*  authorized under this License except under this disclaimer.         *
+*                                                                      *
+************************************************************************
+
+************************************************************************
+*                                                                      *
+*  7. Limitation of Liability                                          *
+*  --------------------------                                          *
+*                                                                      *
+*  Under no circumstances and under no legal theory, whether tort      *
+*  (including negligence), contract, or otherwise, shall any           *
+*  Contributor, or anyone who distributes Covered Software as          *
+*  permitted above, be liable to You for any direct, indirect,         *
+*  special, incidental, or consequential damages of any character      *
+*  including, without limitation, damages for lost profits, loss of    *
+*  goodwill, work stoppage, computer failure or malfunction, or any    *
+*  and all other commercial damages or losses, even if such party      *
+*  shall have been informed of the possibility of such damages. This   *
+*  limitation of liability shall not apply to liability for death or   *
+*  personal injury resulting from such party's negligence to the       *
+*  extent applicable law prohibits such limitation. Some               *
+*  jurisdictions do not allow the exclusion or limitation of           *
+*  incidental or consequential damages, so this exclusion and          *
+*  limitation may not apply to You.                                    *
+*                                                                      *
+************************************************************************
+
+8. Litigation
+-------------
+
+Any litigation relating to this License may be brought only in the
+courts of a jurisdiction where the defendant maintains its principal
+place of business and such litigation shall be governed by laws of that
+jurisdiction, without reference to its conflict-of-law provisions.
+Nothing in this Section shall prevent a party's ability to bring
+cross-claims or counter-claims.
+
+9. Miscellaneous
+----------------
+
+This License represents the complete agreement concerning the subject
+matter hereof. If any provision of this License is held to be
+unenforceable, such provision shall be reformed only to the extent
+necessary to make it enforceable. Any law or regulation which provides
+that the language of a contract shall be construed against the drafter
+shall not be used to construe this License against a Contributor.
+
+10. Versions of the License
+---------------------------
+
+10.1. New Versions
+
+Mozilla Foundation is the license steward. Except as provided in Section
+10.3, no one other than the license steward has the right to modify or
+publish new versions of this License. Each version will be given a
+distinguishing version number.
+
+10.2. Effect of New Versions
+
+You may distribute the Covered Software under the terms of the version
+of the License under which You originally received the Covered Software,
+or under the terms of any subsequent version published by the license
+steward.
+
+10.3. Modified Versions
+
+If you create software not governed by this License, and you want to
+create a new license for such software, you may create and use a
+modified version of this License if you rename the license and remove
+any references to the name of the license steward (except to note that
+such modified license differs from this License).
+
+10.4. Distributing Source Code Form that is Incompatible With Secondary
+Licenses
+
+If You choose to distribute Source Code Form that is Incompatible With
+Secondary Licenses under the terms of this version of the License, the
+notice described in Exhibit B of this License must be attached.
+
+Exhibit A - Source Code Form License Notice
+-------------------------------------------
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+If it is not possible or desirable to put the notice in a particular
+file, then You may include the notice in a location (such as a LICENSE
+file in a relevant directory) where a recipient would be likely to look
+for such a notice.
+
+You may add additional accurate notices of copyright ownership.
+
+Exhibit B - "Incompatible With Secondary Licenses" Notice
+---------------------------------------------------------
+
+  This Source Code Form is "Incompatible With Secondary Licenses", as
+  defined by the Mozilla Public License, v. 2.0.
+</pre>
+          </details>
+        </details>
+
+        <section id="rank-panel" class="panel rank-panel" aria-labelledby="rank-title">
+          <div class="panel-heading rank-heading">
+            <h2 id="rank-title">Top five targets</h2>
+          </div>
+          <p class="rank-intro">Best point in each numbered wedge and bull area, ranked by expected points per dart.</p>
+          <button id="search" class="primary-button" type="button">Find best targets <span aria-hidden="true">→</span></button>
+          <p id="rank-status" class="rank-status" role="status" aria-live="polite">Choose a spread, then search the board.</p>
+          <div id="rank-list" class="rank-list" aria-label="Top target recommendations"></div>
+        </section>
+      </aside>
+    </div>
+    <button id="mobile-panel-switch" class="mobile-panel-switch" type="button" aria-controls="settings-column"><span id="mobile-panel-label">Settings</span><span class="panel-switch-icon" aria-hidden="true"></span></button>
+    <footer class="footer-note"><span>Scoring includes every throw. Misses count as zero.</span><span>Offline · runs in this browser</span></footer>
+  </main>
+<script id="model-source">
+// SPDX-License-Identifier: MPL-2.0
+(function (root) {
+  "use strict";
+
+  // Coordinates use millimetres, with x pointing right and y pointing up.
+  const sectors = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  const radii = { ib: 6.35, ob: 15.9, ti: 99.4, to: 107.4, di: 162, do: 170 };
+  const TAU = 2 * Math.PI;
+  const ROOT_TWO_PI = Math.sqrt(TAU);
+  const skewTables = new Map();
+  const radiusCache = new Map();
+
+  function sectorAt(x, y) {
+    const clockwise = ((Math.PI / 2 - Math.atan2(y, x)) % TAU + TAU) % TAU;
+    return sectors[Math.floor((clockwise + Math.PI / 20) / (Math.PI / 10)) % 20];
+  }
+
+  function board(x, y) {
+    const radius = Math.hypot(x, y);
+    if (!Number.isFinite(radius) || radius > radii.do) return { score: 0, group: "miss", label: "Miss" };
+    if (radius <= radii.ib) return { score: 50, group: "IB", label: "Inner bull" };
+    if (radius <= radii.ob) return { score: 25, group: "OB", label: "Outer bull" };
+    const number = sectorAt(x, y);
+    const multiplier = radius >= radii.di ? 2 : radius >= radii.ti && radius <= radii.to ? 3 : 1;
+    return { score: number * multiplier, group: String(number), label: (multiplier === 1 ? "S" : multiplier === 2 ? "D" : "T") + number };
+  }
+
+  function scoreAt(x, y) {
+    const radius = Math.hypot(x, y);
+    if (radius > radii.do) return 0;
+    if (radius <= radii.ib) return 50;
+    if (radius <= radii.ob) return 25;
+    return sectorAt(x, y) * (radius >= radii.di ? 2 : radius >= radii.ti && radius <= radii.to ? 3 : 1);
+  }
+
+  function phi(x) {
+    return Math.exp(-x * x / 2) / ROOT_TWO_PI;
+  }
+
+  // Hart's rational approximation with the tail calculation in Graeme West,
+  // Better Approximations to Cumulative Normal Functions, Figure 2.
+  // Evaluated on the smaller tail to avoid
+  // losing precision when integrating intervals far from the centre.
+  function normalCDF(value) {
+    const x = Math.abs(value);
+    if (x > 38) return value > 0 ? 1 : 0;
+    const exponential = Math.exp(-x * x / 2);
+    let tail;
+    if (x < 7.07106781186547) {
+      const numerator = ((((((0.0352624965998911 * x + 0.700383064443688) * x + 6.37396220353165) * x + 33.912866078383) * x + 112.079291497871) * x + 221.213596169931) * x + 220.206867912376);
+      const denominator = (((((((0.0883883476483184 * x + 1.75566716318264) * x + 16.064177579207) * x + 86.7807322029461) * x + 296.564248779674) * x + 637.333633378831) * x + 793.826512519948) * x + 440.413735824752);
+      tail = exponential * numerator / denominator;
+    } else {
+      tail = exponential / (x + 1 / (x + 2 / (x + 3 / (x + 4 / (x + 0.65))))) / ROOT_TWO_PI;
+    }
+    return value > 0 ? 1 - tail : tail;
+  }
+
+  // Peter J. Acklam's central and tail rational approximations to the inverse
+  // standard normal CDF, followed by a Newton correction where feasible.
+  function normalQuantile(probability) {
+    const p = Math.min(1 - Number.EPSILON, Math.max(Number.MIN_VALUE, probability));
+    let q;
+    let value;
+    if (p < 0.02425 || p > 0.97575) {
+      q = Math.sqrt(-2 * Math.log(p < 0.5 ? p : 1 - p));
+      value = (((((-0.007784894002430293 * q - 0.3223964580411365) * q - 2.400758277161838) * q - 2.549732539343734) * q + 4.374664141464968) * q + 2.938163982698783) /
+        ((((0.007784695709041462 * q + 0.3224671290700398) * q + 2.445134137142996) * q + 3.754408661907416) * q + 1);
+      if (p > 0.5) value = -value;
+    } else {
+      q = p - 0.5;
+      const r = q * q;
+      value = (((((-39.69683028665376 * r + 220.9460984245205) * r - 275.9285104469687) * r + 138.357751867269) * r - 30.66479806614716) * r + 2.506628277459239) * q /
+        (((((-54.47609879822406 * r + 161.5858368580409) * r - 155.6989798598866) * r + 66.80131188771972) * r - 13.28068155288572) * r + 1);
+    }
+    // At probabilities near the smallest floating-point number, the density
+    // underflows and a Newton correction would turn a finite quantile into NaN.
+    if (p < 1e-300) return value;
+    return value - (normalCDF(value) - p) / phi(value);
+  }
+
+  function skewPDF(z, alpha) {
+    return 2 * phi(z) * normalCDF(alpha * z);
+  }
+
+  function skewTable(alpha) {
+    if (skewTables.has(alpha)) return skewTables.get(alpha);
+    const count = 8192;
+    const low = -12;
+    const step = 24 / count;
+    const cdf = new Float64Array(count + 1);
+    const pdf = new Float64Array(count + 1);
+    pdf[0] = skewPDF(low, alpha);
+    for (let i = 1; i <= count; i++) {
+      const z = low + i * step;
+      pdf[i] = skewPDF(z, alpha);
+      cdf[i] = cdf[i - 1] + step * (pdf[i - 1] + 4 * skewPDF(z - step / 2, alpha) + pdf[i]) / 6;
+    }
+    const total = cdf[count];
+    for (let i = 0; i <= count; i++) {
+      cdf[i] /= total;
+      pdf[i] /= total;
+    }
+    const table = { low, step, count, cdf, pdf };
+    skewTables.set(alpha, table);
+    return table;
+  }
+
+  function skewCDF(z, alpha) {
+    if (alpha === 0) return normalCDF(z);
+    const table = skewTable(alpha);
+    const index = (z - table.low) / table.step;
+    if (index <= 0) return 0;
+    if (index >= table.count) return 1;
+    const i = Math.floor(index);
+    const t = index - i;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    // Hermite interpolation uses the exact density as the CDF derivative.
+    return Math.max(table.cdf[i], Math.min(table.cdf[i + 1],
+      (2 * t3 - 3 * t2 + 1) * table.cdf[i] + (t3 - 2 * t2 + t) * table.step * table.pdf[i] +
+      (-2 * t3 + 3 * t2) * table.cdf[i + 1] + (t3 - t2) * table.step * table.pdf[i + 1]));
+  }
+
+  function skewQuantile(p, alpha) {
+    if (alpha === 0) return normalQuantile(p);
+    const table = skewTable(alpha);
+    let low = 0;
+    let high = table.count;
+    while (high - low > 1) {
+      const middle = (low + high) >>> 1;
+      if (table.cdf[middle] < p) low = middle;
+      else high = middle;
+    }
+    let z = table.low + table.step * (low + (p - table.cdf[low]) / (table.cdf[high] - table.cdf[low]));
+    for (let iteration = 0; iteration < 2; iteration++) {
+      const correction = (skewCDF(z, alpha) - p) / skewPDF(z, alpha);
+      if (Number.isFinite(correction)) z -= correction;
+    }
+    return Math.max(table.low + low * table.step, Math.min(table.low + high * table.step, z));
+  }
+
+  function gaussLegendre(order) {
+    const nodes = [];
+    const weights = [];
+    for (let i = 0; i < order; i++) {
+      let z = Math.cos(Math.PI * (i + 0.75) / (order + 0.5));
+      let derivative;
+      for (let iteration = 0; iteration < 20; iteration++) {
+        let previous = 1;
+        let current = z;
+        for (let degree = 2; degree <= order; degree++) {
+          const next = ((2 * degree - 1) * z * current - (degree - 1) * previous) / degree;
+          previous = current;
+          current = next;
+        }
+        derivative = order * (z * current - previous) / (z * z - 1);
+        const change = current / derivative;
+        z -= change;
+        if (Math.abs(change) < 2e-15) break;
+      }
+      nodes.push(z);
+      weights.push(2 / ((1 - z * z) * derivative * derivative));
+    }
+    return { nodes, weights };
+  }
+
+  const GL8 = gaussLegendre(8);
+  const GL16 = gaussLegendre(16);
+  const GL128 = gaussLegendre(128);
+
+  function quadrature(f, low, high, rule) {
+    const half = (high - low) / 2;
+    const middle = (high + low) / 2;
+    let result = 0;
+    for (let i = 0; i < rule.nodes.length; i++) result += rule.weights[i] * f(middle + half * rule.nodes[i]);
+    return half * result;
+  }
+
+  function adaptive(f, low, high, tolerance, depth) {
+    const fine = quadrature(f, low, high, GL16);
+    const coarse = quadrature(f, low, high, GL8);
+    if (depth === 0 || Math.abs(fine - coarse) < tolerance) return fine;
+    const middle = (low + high) / 2;
+    return adaptive(f, low, middle, tolerance / 2, depth - 1) + adaptive(f, middle, high, tolerance / 2, depth - 1);
+  }
+
+  function shapeParameters(skew) {
+    const alpha = -skew;
+    const delta = alpha / Math.sqrt(1 + alpha * alpha);
+    const meanRaw = delta * Math.sqrt(2 / Math.PI);
+    const sdRaw = Math.sqrt(1 - 2 * delta * delta / Math.PI);
+    let low = -2;
+    let high = 0;
+    if (alpha !== 0) {
+      for (let i = 0; i < 50; i++) {
+        const z = (low + high) / 2;
+        const derivative = -z + alpha * phi(alpha * z) / normalCDF(alpha * z);
+        if (derivative > 0) low = z;
+        else high = z;
+      }
+    }
+    return { alpha, meanRaw, sdRaw, modeRaw: alpha === 0 ? 0 : (low + high) / 2 };
+  }
+
+  function unitRadius(ratio, shape) {
+    if (ratio === 1 && shape.alpha === 0) return Math.sqrt(2 * Math.log(2));
+    const key = ratio + ":" + shape.alpha;
+    if (radiusCache.has(key)) return radiusCache.get(key);
+    function circleProbability(radius) {
+      return quadrature(theta => {
+        const cosine = Math.cos(theta);
+        const y = radius * Math.sin(theta) / ratio;
+        const z = y * shape.sdRaw + shape.meanRaw;
+        return skewPDF(z, shape.alpha) * shape.sdRaw * (2 * normalCDF(radius * cosine) - 1) * radius * cosine / ratio;
+      }, -Math.PI / 2, Math.PI / 2, GL128);
+    }
+    let low = 0;
+    let high = 2 * Math.max(1, ratio);
+    for (let i = 0; i < 45; i++) {
+      const middle = (low + high) / 2;
+      if (circleProbability(middle) < 0.5) low = middle;
+      else high = middle;
+    }
+    const result = (low + high) / 2;
+    radiusCache.set(key, result);
+    return result;
+  }
+
+  function positive(value, name) {
+    if (!Number.isFinite(value) || value <= 0) throw new RangeError(name + " must be a positive finite number");
+    return value;
+  }
+
+  function radiusFromAxes(sx, sy) {
+    return positive(sx, "First axis spread") * unitRadius(positive(sy, "Second axis spread") / sx, shapeParameters(0));
+  }
+
+  function make(config) {
+    const kind = config.kind || "circular";
+    if (!["circular", "elliptical", "skew"].includes(kind)) throw new RangeError("Unknown spread model");
+    const radius = positive(Number(config.radius), "50% radius");
+    const ratio = kind === "circular" ? 1 : positive(Number(config.ratio ?? 2), "Axis ratio");
+    const skew = kind === "skew" ? Number(config.skew ?? 4) : 0;
+    const angle = kind === "circular" ? 0 : Number(config.angle ?? 0);
+    if (!Number.isFinite(skew) || skew < 0 || skew > 20 || !Number.isFinite(angle)) throw new RangeError("Invalid spread shape");
+    const biasX = Number(config.biasX ?? 0);
+    const biasY = Number(config.biasY ?? 0);
+    if (!Number.isFinite(biasX) || !Number.isFinite(biasY)) throw new RangeError("Aim bias must be finite");
+    const anchor = config.anchor === "mode" ? "mode" : "mean";
+    const shape = shapeParameters(skew);
+    const sx = radius / unitRadius(ratio, shape);
+    const sy = sx * ratio;
+    const radians = angle * Math.PI / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const centerRaw = anchor === "mean" ? shape.meanRaw : shape.modeRaw;
+    const meanLocal = sy / shape.sdRaw * (shape.meanRaw - centerRaw);
+    const modeLocal = sy / shape.sdRaw * (shape.modeRaw - centerRaw);
+    return { kind, radius, ratio, angle, skew, anchor, sx, sy, cos, sin, ...shape, centerRaw, biasX, biasY,
+      meanX: -sin * meanLocal + biasX, meanY: cos * meanLocal + biasY,
+      modeX: -sin * modeLocal + biasX, modeY: cos * modeLocal + biasY };
+  }
+
+  function density(model, dx, dy) {
+    dx -= model.biasX ?? 0;
+    dy -= model.biasY ?? 0;
+    const x = (model.cos * dx + model.sin * dy) / model.sx;
+    const z = (-model.sin * dx + model.cos * dy) * model.sdRaw / model.sy + model.centerRaw;
+    return phi(x) / model.sx * skewPDF(z, model.alpha) * model.sdRaw / model.sy;
+  }
+
+  function sample(model, u, v) {
+    const x = model.sx * normalQuantile(u);
+    const y = model.sy / model.sdRaw * (skewQuantile(Math.max(Number.EPSILON, Math.min(1 - Number.EPSILON, v)), model.alpha) - model.centerRaw);
+    return { x: model.cos * x - model.sin * y + (model.biasX ?? 0),
+      y: model.sin * x + model.cos * y + (model.biasY ?? 0) };
+  }
+
+  // Along a line parallel to the model's second axis, score changes only where
+  // it crosses a ring or a sector boundary. Integrate each constant-score
+  // interval using the distribution's CDF, then integrate the first axis.
+  function expected(model, aimX, aimY, tolerance = 1e-5) {
+    if (!Number.isFinite(aimX) || !Number.isFinite(aimY)) throw new RangeError("Aim coordinates must be finite");
+    aimX += model.biasX ?? 0;
+    aimY += model.biasY ?? 0;
+    const aimLocalX = model.cos * aimX + model.sin * aimY;
+    const aimLocalY = -model.sin * aimX + model.cos * aimY;
+    const low = Math.max(-9 * model.sx, -radii.do - aimLocalX);
+    const high = Math.min(9 * model.sx, radii.do - aimLocalX);
+    if (low >= high) return 0;
+    const circles = Object.values(radii);
+    const rays = sectors.map((_, i) => {
+      const angle = Math.PI / 2 + Math.PI / 20 - i * Math.PI / 10 - model.angle * Math.PI / 180;
+      return { x: Math.cos(angle), y: Math.sin(angle) };
+    });
+    const breaks = [low, high];
+    function addBreak(x) {
+      const value = x - aimLocalX;
+      if (value > low && value < high) breaks.push(value);
+    }
+    for (const radius of circles) {
+      addBreak(-radius);
+      addBreak(radius);
+      for (const ray of rays) addBreak(radius * ray.x);
+    }
+    addBreak(0);
+    // Splitting the normal's central region also prevents missing its narrow
+    // peak when the board is much wider than the spread.
+    for (let i = -8; i <= 8; i++) {
+      const x = i * model.sx;
+      if (x > low && x < high) breaks.push(x);
+    }
+    breaks.sort((a, b) => a - b);
+    const unique = breaks.filter((x, i) => i === 0 || x - breaks[i - 1] > 1e-9);
+    const yScale = model.sdRaw / model.sy;
+    function yCDF(y) {
+      return skewCDF(y * yScale + model.centerRaw, model.alpha);
+    }
+    function slice(localX) {
+      const u = aimLocalX + localX;
+      const edges = [];
+      for (const radius of circles) {
+        if (Math.abs(u) < radius) {
+          const v = Math.sqrt(Math.max(0, radius * radius - u * u));
+          edges.push(-v - aimLocalY, v - aimLocalY);
+        }
+      }
+      for (const ray of rays) {
+        if (Math.abs(ray.x) > 1e-12 && u / ray.x >= 0) {
+          const v = u * ray.y / ray.x;
+          if (u * u + v * v < radii.do * radii.do) edges.push(v - aimLocalY);
+        }
+      }
+      edges.sort((a, b) => a - b);
+      let score = 0;
+      let lastCDF = yCDF(edges[0]);
+      for (let i = 1; i < edges.length; i++) {
+        const nextCDF = yCDF(edges[i]);
+        if (nextCDF - lastCDF > 1e-16) {
+          const v = aimLocalY + (edges[i] + edges[i - 1]) / 2;
+          const x = model.cos * u - model.sin * v;
+          const y = model.sin * u + model.cos * v;
+          score += scoreAt(x, y) * (nextCDF - lastCDF);
+        }
+        lastCDF = nextCDF;
+      }
+      return phi(localX / model.sx) / model.sx * score;
+    }
+    let result = 0;
+    const intervalTolerance = Math.max(1e-10, tolerance) / (unique.length - 1);
+    for (let i = 1; i < unique.length; i++) result += adaptive(slice, unique[i - 1], unique[i], intervalTolerance, 8);
+    return Math.min(60, Math.max(0, result));
+  }
+
+  root.DartsModel = { sectors, radii, board, make, density, sample, expected, radiusFromAxes };
+})(globalThis);
+
+</script>
+<script id="fit-source">
+// SPDX-License-Identifier: MPL-2.0
+(function (root) {
+  "use strict";
+
+  const RESOLUTION_SD = 0.5;
+  const RELATIVE_SD_FLOOR = 0.001;
+  const SHAPE_CANDIDATES = [0.5, 1, 2, 4, 8];
+  const LOG_TWO_PI = Math.log(2 * Math.PI);
+  const ROOT_TWO_PI = Math.sqrt(2 * Math.PI);
+
+  // BIC includes the two fitted mean coordinates. A skew candidate estimates
+  // horizontal mean/SD, vertical location/scale, and its selected shape.
+  const parameterCounts = { circular: 3, elliptical: 5, skew: 5 };
+
+  function logNormalCDF(value) {
+    const x = Math.abs(value);
+    const logDensity = -x * x / 2 - Math.log(ROOT_TWO_PI);
+    let tail;
+    if (x > 10) {
+      const inverseSquare = 1 / (x * x);
+      const series = 1 - inverseSquare + 3 * inverseSquare ** 2 - 15 * inverseSquare ** 3 + 105 * inverseSquare ** 4;
+      const logTail = logDensity - Math.log(x) + Math.log(series);
+      return value < 0 ? logTail : Math.log1p(-Math.exp(logTail));
+    }
+    if (x < 7.07106781186547) {
+      const numerator = ((((((0.0352624965998911 * x + 0.700383064443688) * x + 6.37396220353165) * x + 33.912866078383) * x + 112.079291497871) * x + 221.213596169931) * x + 220.206867912376);
+      const denominator = (((((((0.0883883476483184 * x + 1.75566716318264) * x + 16.064177579207) * x + 86.7807322029461) * x + 296.564248779674) * x + 637.333633378831) * x + 793.826512519948) * x + 440.413735824752);
+      tail = Math.exp(-x * x / 2) * numerator / denominator;
+    } else {
+      tail = Math.exp(logDensity) / (x + 1 / (x + 2 / (x + 3 / (x + 4 / (x + 0.65)))));
+    }
+    return value < 0 ? Math.log(tail) : Math.log1p(-tail);
+  }
+
+  function statistics(points) {
+    let scale = 1;
+    for (const point of points) {
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+      scale = Math.max(scale, Math.abs(point.x), Math.abs(point.y));
+    }
+    let meanX = 0;
+    let meanY = 0;
+    let xx = 0;
+    let xy = 0;
+    let yy = 0;
+    for (let i = 0; i < points.length; i++) {
+      const x = points[i].x / scale;
+      const y = points[i].y / scale;
+      const dx = x - meanX;
+      const dy = y - meanY;
+      meanX += dx / (i + 1);
+      meanY += dy / (i + 1);
+      xx += dx * (x - meanX);
+      xy += dx * (y - meanY);
+      yy += dy * (y - meanY);
+    }
+    return { scale, meanX, meanY, xx: Math.max(0, xx / points.length), xy: xy / points.length, yy: Math.max(0, yy / points.length) };
+  }
+
+  function circularCandidate(stats, count, sdFloor) {
+    const measuredVariance = (stats.xx + stats.yy) / 2;
+    const sd = Math.max(Math.sqrt(measuredVariance), sdFloor);
+    const logLikelihood = -count * (LOG_TWO_PI + 2 * Math.log(sd * stats.scale) + measuredVariance / (sd * sd));
+    return { kind: "circular", sx: sd * stats.scale, sy: sd * stats.scale, angle: 0, skew: 0,
+      biasX: stats.meanX * stats.scale, biasY: stats.meanY * stats.scale, logLikelihood,
+      floorApplied: Math.sqrt(measuredVariance) < sdFloor };
+  }
+
+  function ellipticalCandidate(stats, count, sdFloor) {
+    const trace = stats.xx + stats.yy;
+    const difference = Math.hypot(stats.xx - stats.yy, 2 * stats.xy);
+    const measuredMajor = Math.sqrt(Math.max(0, (trace + difference) / 2));
+    const measuredMinor = Math.sqrt(Math.max(0, (trace - difference) / 2));
+    const minor = Math.max(measuredMinor, sdFloor);
+    const major = Math.max(measuredMajor, sdFloor);
+    const majorAngle = Math.atan2(2 * stats.xy, stats.xx - stats.yy) / 2;
+    let angle = majorAngle * 180 / Math.PI - 90;
+    if (angle < -90) angle += 180;
+    const logLikelihood = -count * (LOG_TWO_PI + Math.log(minor * stats.scale) + Math.log(major * stats.scale) +
+      (measuredMinor * measuredMinor / (minor * minor) + measuredMajor * measuredMajor / (major * major)) / 2);
+    return { kind: "elliptical", sx: minor * stats.scale, sy: major * stats.scale, angle, skew: 0,
+      biasX: stats.meanX * stats.scale, biasY: stats.meanY * stats.scale, logLikelihood,
+      floorApplied: measuredMinor < sdFloor || measuredMajor < sdFloor };
+  }
+
+  // Two-dimensional Nelder–Mead optimization for vertical location and log scale.
+  // Working in standardized sample coordinates keeps the search well scaled.
+  function optimizeVertical(objective, location, logScale) {
+    let vertices = [[location, logScale], [location + 0.12, logScale], [location, logScale + 0.12]]
+      .map(point => ({ point, value: objective(point) }));
+    for (let iteration = 0; iteration < 90; iteration++) {
+      vertices.sort((a, b) => a.value - b.value);
+      const best = vertices[0];
+      const second = vertices[1];
+      const worst = vertices[2];
+      if (Math.max(Math.abs(best.point[0] - worst.point[0]), Math.abs(best.point[1] - worst.point[1])) < 2e-6 &&
+          worst.value - best.value < 1e-6) break;
+      const centre = [(best.point[0] + second.point[0]) / 2, (best.point[1] + second.point[1]) / 2];
+      function trial(factor) {
+        const point = [centre[0] + factor * (centre[0] - worst.point[0]), centre[1] + factor * (centre[1] - worst.point[1])];
+        return { point, value: objective(point) };
+      }
+      const reflected = trial(1);
+      if (reflected.value < best.value) {
+        const expanded = trial(2);
+        vertices[2] = expanded.value < reflected.value ? expanded : reflected;
+      } else if (reflected.value < second.value) {
+        vertices[2] = reflected;
+      } else {
+        const contracted = trial(reflected.value < worst.value ? 0.5 : -0.5);
+        if (contracted.value < Math.min(reflected.value, worst.value)) vertices[2] = contracted;
+        else {
+          vertices = [best, second, worst].map(vertex => {
+            const point = [(best.point[0] + vertex.point[0]) / 2, (best.point[1] + vertex.point[1]) / 2];
+            return { point, value: objective(point) };
+          });
+        }
+      }
+    }
+    vertices.sort((a, b) => a.value - b.value);
+    return vertices[0];
+  }
+
+  function skewCandidate(points, stats, sdFloor) {
+    const count = points.length;
+    const sampleSD = Math.sqrt(stats.yy);
+    if (sampleSD <= sdFloor) return null;
+    const normalizedY = points.map(point => (point.y / stats.scale - stats.meanY) / sampleSD);
+    const horizontalSD = Math.max(Math.sqrt(stats.xx), sdFloor);
+    const horizontalLogLikelihood = -count * (Math.log(horizontalSD * stats.scale) + LOG_TWO_PI / 2 + stats.xx / (2 * horizontalSD * horizontalSD));
+    let best = null;
+    for (const shape of SHAPE_CANDIDATES) {
+      const delta = -shape / Math.sqrt(1 + shape * shape);
+      const rawMean = delta * Math.sqrt(2 / Math.PI);
+      const rawSD = Math.sqrt(1 - rawMean * rawMean);
+      const minScale = sdFloor / sampleSD / rawSD;
+      function objective(parameters) {
+        const location = parameters[0];
+        const scale = Math.exp(parameters[1]);
+        if (scale < minScale || scale > 100 || Math.abs(location) > 100) return Infinity;
+        let value = count * (parameters[1] + LOG_TWO_PI / 2 - Math.log(2));
+        for (const y of normalizedY) {
+          const z = (y - location) / scale;
+          value += z * z / 2 - logNormalCDF(-shape * z);
+        }
+        return value;
+      }
+      const optimum = optimizeVertical(objective, -rawMean / rawSD, Math.log(1 / rawSD));
+      if (!Number.isFinite(optimum.value)) continue;
+      const verticalScale = Math.exp(optimum.point[1]);
+      const sy = verticalScale * sampleSD * rawSD * stats.scale;
+      // The distribution engine validates skew R50 normalization down to this
+      // ratio. A very flat group can still use the rotated Gaussian candidate.
+      if (sy / (horizontalSD * stats.scale) < 0.15) continue;
+      const biasY = (stats.meanY + sampleSD * (optimum.point[0] + verticalScale * rawMean)) * stats.scale;
+      const logLikelihood = horizontalLogLikelihood - optimum.value - count * Math.log(sampleSD * stats.scale);
+      if (!best || logLikelihood > best.logLikelihood) {
+        best = { kind: "skew", sx: horizontalSD * stats.scale, sy, angle: 0, skew: shape,
+          biasX: stats.meanX * stats.scale, biasY, logLikelihood,
+          floorApplied: horizontalSD === sdFloor || sy / stats.scale <= sdFloor * (1 + 1e-5) };
+      }
+    }
+    return best;
+  }
+
+  function fit(points) {
+    if (!Array.isArray(points) || points.length < 10) return null;
+    const stats = statistics(points);
+    if (!stats || stats.xx + stats.yy === 0) return null;
+    const count = points.length;
+    const largestSD = Math.sqrt(Math.max(stats.xx, stats.yy));
+    const sdFloor = Math.max(RESOLUTION_SD / stats.scale, RELATIVE_SD_FLOOR * largestSD);
+    const candidates = [circularCandidate(stats, count, sdFloor), ellipticalCandidate(stats, count, sdFloor)];
+    const skew = skewCandidate(points, stats, sdFloor);
+    if (skew) candidates.push(skew);
+    for (const candidate of candidates) candidate.bic = parameterCounts[candidate.kind] * Math.log(count) - 2 * candidate.logLikelihood;
+    candidates.sort((a, b) => a.bic - b.bic);
+    const best = candidates[0];
+    const ratio = best.sy / best.sx;
+    const config = { kind: best.kind, ratio, angle: best.angle, skew: best.skew, anchor: "mean", biasX: best.biasX, biasY: best.biasY };
+    if (best.kind === "skew") {
+      const unit = root.DartsModel.make({ ...config, radius: 1 });
+      config.radius = best.sx / unit.sx;
+    } else config.radius = root.DartsModel.radiusFromAxes(best.sx, best.sy);
+    if (!Number.isFinite(config.radius) || !Number.isFinite(config.biasX) || !Number.isFinite(config.biasY)) return null;
+    return { config, sx: best.sx, sy: best.sy, count, bic: best.bic,
+      resolutionFloor: RESOLUTION_SD, effectiveFloor: sdFloor * stats.scale, floorApplied: best.floorApplied,
+      candidates: candidates.map(candidate => ({ kind: candidate.kind, bic: candidate.bic })) };
+  }
+
+  root.DartsFit = { fit, resolutionFloor: RESOLUTION_SD,
+    method: "BIC compares circular and rotated elliptical Gaussian maximum-likelihood fits with a vertical independent skew-normal candidate. The skew candidate profiles shape magnitudes 0.5, 1, 2, 4 and 8 and optimizes its vertical location and scale by a two-dimensional simplex search. All candidates fit the mean. BIC counts 3 parameters for circular and 5 for elliptical or skew. Axis standard deviations have a 0.5 mm floor and a relative floor of 0.1% of the largest marginal sample SD. Skew candidates require vertical/horizontal SD of at least 0.15, the validated R50 normalization range. At least 10 finite records are required. Fits describe the recorded throws and do not estimate changing accuracy, dependence between throws, or a rotated skew tail." };
+})(globalThis);
+
+</script>
+<script type="application/json" id="preset-data">{"circular:mean:2":[{"x":6.331423951591816e-15,"y":103.384375,"group":"20","label":"T20","expected":59.25904780771359},{"x":-31.905482218369517,"y":-98.3392437849189,"group":"19","label":"T19","expected":56.29609735040272},{"x":60.839495087041726,"y":83.58985721836957,"group":"18","label":"T18","expected":53.33314502940865},{"x":31.905482218369567,"y":-98.33924378491888,"group":"17","label":"T17","expected":50.37019236614981},{"x":0,"y":0,"group":"IB","label":"Inner bull","expected":49.97691290248737}],"circular:mean:5":[{"x":-0.13281249999999367,"y":103.3140625,"group":"20","label":"T20","expected":46.15358095316178},{"x":-31.936732218369517,"y":-98.2533062849189,"group":"19","label":"T19","expected":43.84655783737149},{"x":0,"y":0,"group":"IB","label":"Inner bull","expected":41.8133887298135},{"x":60.75,"y":83.5625,"group":"18","label":"T18","expected":41.53813384038591},{"x":31.796107218369567,"y":-98.30018128491888,"group":"17","label":"T17","expected":39.230477609941154}],"circular:mean:10":[{"x":-0.53125,"y":103.3671875,"group":"20","label":"T20","expected":32.85774292905048},{"x":-32.538294718369514,"y":-98.0658062849189,"group":"19","label":"T19","expected":31.42901229452392},{"x":61.109375,"y":83.375,"group":"18","label":"T18","expected":29.548491235527635},{"x":-0.1796875,"y":-0.0390625,"group":"IB","label":"Inner bull","expected":28.58427122114186},{"x":31.796875,"y":-98.359375,"group":"17","label":"T17","expected":27.91346683412259}],"circular:mean:15":[{"x":-1.125,"y":104.5,"group":"20","label":"T20","expected":24.776293535165188},{"x":-33.5,"y":-98.625,"group":"19","label":"T19","expected":24.193321445344473},{"x":62.25,"y":84,"group":"18","label":"T18","expected":22.226498533100045},{"x":-84.25,"y":-60.5,"group":"16","label":"T16","expected":21.320902316495726},{"x":-0.625,"y":-0.125,"group":"IB","label":"Inner bull","expected":21.27747461521403}],"circular:mean:20":[{"x":-35.125,"y":-100,"group":"19","label":"T19","expected":19.78871241448842},{"x":-2,"y":106.875,"group":"20","label":"T20","expected":19.78762569934123},{"x":-85.125,"y":-60.875,"group":"16","label":"T16","expected":18.0739587728498},{"x":64.25,"y":85.625,"group":"18","label":"T18","expected":17.716119311403677},{"x":-46.75,"y":-91.75,"group":"7","label":"T7","expected":17.579015461389247}],"circular:mean:30":[{"x":-39.625,"y":-99.875,"group":"19","label":"S19","expected":15.675302799819256},{"x":-46.75,"y":-91.75,"group":"7","label":"T7","expected":15.433176548912288},{"x":-82.875,"y":-63.125,"group":"16","label":"T16","expected":15.042803286374058},{"x":-3.75,"y":111.625,"group":"20","label":"S20","expected":14.988669941154134},{"x":-100.625,"y":27.875,"group":"14","label":"T14","expected":14.954839914851934}],"circular:mean:40":[{"x":-49.625,"y":-83.25,"group":"7","label":"S7","expected":14.150304897135172},{"x":-44.5,"y":-87.375,"group":"19","label":"S19","expected":14.132307757990683},{"x":-67.125,"y":-67.125,"group":"16","label":"S16","expected":14.034925394375147},{"x":-94.5,"y":25.125,"group":"14","label":"S14","expected":13.611906153512521},{"x":-81.5,"y":-41.5,"group":"8","label":"S8","expected":13.57275354249926}],"circular:mean:60":[{"x":-48.375,"y":-38.75,"group":"16","label":"S16","expected":12.850898591062565},{"x":-44.75,"y":-44.875,"group":"7","label":"S7","expected":12.843289287708108},{"x":-53,"y":-27,"group":"8","label":"S8","expected":12.832932455781066},{"x":-56.875,"y":-9,"group":"11","label":"S11","expected":12.763176343498856},{"x":-28,"y":-55,"group":"19","label":"S19","expected":12.71497449872837}],"circular:mean:80":[{"x":-26.375,"y":-9.875,"group":"8","label":"S8","expected":12.026966589108754},{"x":-25.5,"y":-13,"group":"16","label":"S16","expected":12.025062235357462},{"x":-26.125,"y":-4.125,"group":"11","label":"S11","expected":12.021408981906976},{"x":-19,"y":-19.125,"group":"7","label":"S7","expected":11.999162920723093},{"x":-15,"y":-5.25,"group":"OB","label":"Outer bull","expected":11.996320970166435}],"circular:mean:120":[{"x":-10.5,"y":-2.625,"group":"OB","label":"Outer bull","expected":9.49079510184876},{"x":-6,"y":-2,"group":"IB","label":"Inner bull","expected":9.486581124160663},{"x":-15,"y":-5.375,"group":"8","label":"S8","expected":9.485100324405188},{"x":-15.75,"y":-2.375,"group":"11","label":"S11","expected":9.484891664385636},{"x":-14.125,"y":-7.375,"group":"16","label":"S16","expected":9.483655120765368}],"circular:mean:200":[{"x":-6.875,"y":-1.625,"group":"OB","label":"Outer bull","expected":5.020483310512496},{"x":-6.125,"y":-1.625,"group":"IB","label":"Inner bull","expected":5.020448053575361},{"x":-14.875,"y":-5.625,"group":"8","label":"S8","expected":5.015148433844055},{"x":-15.875,"y":-1.625,"group":"11","label":"S11","expected":5.015050636035043},{"x":-13.625,"y":-8.25,"group":"16","label":"S16","expected":5.01454317670379}],"circular:mean:400":[{"x":-5.875,"y":-1.375,"group":"IB","label":"Inner bull","expected":1.5069925189792226},{"x":-6.25,"y":-1.375,"group":"OB","label":"Outer bull","expected":1.5069914623435081},{"x":-14.875,"y":-5.625,"group":"8","label":"S8","expected":1.5063809491609381},{"x":-15.875,"y":-1.375,"group":"11","label":"S11","expected":1.506375241073302},{"x":-13.375,"y":-8.625,"group":"16","label":"S16","expected":1.5063217401942774}],"circular:mean:800":[{"x":-5.625,"y":-1.25,"group":"IB","label":"Inner bull","expected":0.395143435380628},{"x":-6.25,"y":-1.25,"group":"OB","label":"Outer bull","expected":0.39514326338983097},{"x":-14.875,"y":-5.625,"group":"8","label":"S8","expected":0.39509940166705937},{"x":-15.875,"y":-1.25,"group":"11","label":"S11","expected":0.39509906508532916},{"x":-13.375,"y":-8.625,"group":"16","label":"S16","expected":0.39509543330300584}],"elliptical:mean:2":[{"x":-10.3125,"y":102.875,"group":"20","label":"T20","expected":56.77772935099797},{"x":-42.6015625,"y":-94.203125,"group":"19","label":"T19","expected":54.61856240042218},{"x":68.8046875,"y":77.1484375,"group":"18","label":"T18","expected":52.79226187877374},{"x":0,"y":0,"group":"IB","label":"Inner bull","expected":49.83166154481685},{"x":42.484375,"y":-94.2578125,"group":"17","label":"T17","expected":48.865698802441514}],"elliptical:mean:5":[{"x":0,"y":0.0234375,"group":"IB","label":"Inner bull","expected":41.298568420771154},{"x":-5.7265625,"y":103.203125,"group":"20","label":"T20","expected":40.57183434869916},{"x":-37.90625,"y":-96.171875,"group":"19","label":"T19","expected":39.371267503964745},{"x":64.8203125,"y":80.53125,"group":"18","label":"T18","expected":39.23672845455759},{"x":-86.33204471836956,"y":-56.79262008704174,"group":"16","label":"T16","expected":37.798512928846975}],"elliptical:mean:10":[{"x":-0.25781249999999367,"y":103.3609375,"group":"20","label":"T20","expected":30.74834753702628},{"x":-31.796875,"y":-98.4453125,"group":"19","label":"T19","expected":29.471023909458918},{"x":-0.1484375,"y":0.15625,"group":"IB","label":"Inner bull","expected":28.42457394721252},{"x":60.78125,"y":83.9609375,"group":"18","label":"T18","expected":28.423736760642242},{"x":-84.109375,"y":-60.1640625,"group":"16","label":"T16","expected":26.891045403720838}],"elliptical:mean:15":[{"x":-0.625,"y":105.125,"group":"20","label":"T20","expected":25.841241470830003},{"x":-32.5,"y":-99.875,"group":"19","label":"T19","expected":24.51909513136015},{"x":61.875,"y":84.875,"group":"18","label":"T18","expected":22.208479036602288},{"x":31.625,"y":-100.625,"group":"17","label":"T17","expected":21.632109747385275},{"x":-0.5,"y":0.25,"group":"IB","label":"Inner bull","expected":21.509913825846688}],"elliptical:mean:20":[{"x":-1,"y":110.625,"group":"20","label":"S20","expected":22.15596118897556},{"x":-34.375,"y":-103.375,"group":"19","label":"S19","expected":21.023252646240365},{"x":-99.5,"y":23.625,"group":"14","label":"T14","expected":18.34137074990355},{"x":33,"y":-105.25,"group":"17","label":"S17","expected":18.222740742860392},{"x":-100.25,"y":15.875,"group":"11","label":"T11","expected":18.153956261461385}],"elliptical:mean:30":[{"x":-2,"y":114.125,"group":"20","label":"S20","expected":16.912969629263497},{"x":-38.375,"y":-103.875,"group":"19","label":"S19","expected":16.673306652288733},{"x":-45.75,"y":-89.75,"group":"7","label":"T7","expected":15.83799142955339},{"x":-98.375,"y":19.25,"group":"14","label":"T14","expected":15.406859612037653},{"x":-98.375,"y":15.5,"group":"11","label":"T11","expected":15.395266488893986}],"elliptical:mean:40":[{"x":-42,"y":-87.625,"group":"19","label":"S19","expected":14.299843544436195},{"x":-43.75,"y":-85.75,"group":"7","label":"S7","expected":14.289527595238981},{"x":-94.75,"y":-0.625,"group":"11","label":"S11","expected":14.234922042520207},{"x":-93.5,"y":-14.875,"group":"8","label":"S8","expected":14.206058710160978},{"x":-94.625,"y":15,"group":"14","label":"S14","expected":14.181378510092136}],"elliptical:mean:60":[{"x":-67.875,"y":-20.375,"group":"8","label":"S8","expected":12.90650658193916},{"x":-71.375,"y":-11.25,"group":"11","label":"S11","expected":12.891798213161858},{"x":-60.25,"y":-30.75,"group":"16","label":"S16","expected":12.887137962622218},{"x":-44.625,"y":-44.75,"group":"7","label":"S7","expected":12.769037467103173},{"x":-75.625,"y":12,"group":"14","label":"S14","expected":12.697231634144337}],"elliptical:mean:80":[{"x":-39.25,"y":-8.5,"group":"8","label":"S8","expected":11.833624532998178},{"x":-38.875,"y":-6.125,"group":"11","label":"S11","expected":11.832407138238429},{"x":-35.25,"y":-18,"group":"16","label":"S16","expected":11.807228854085729},{"x":-36.25,"y":5.75,"group":"14","label":"S14","expected":11.789946410871531},{"x":-25.5,"y":13,"group":"9","label":"S9","expected":11.71645867195355}],"elliptical:mean:120":[{"x":-16.5,"y":-2.125,"group":"11","label":"S11","expected":9.212321331734406},{"x":-16.5,"y":-2.625,"group":"8","label":"S8","expected":9.212290853481505},{"x":-15.75,"y":-2.125,"group":"OB","label":"Outer bull","expected":9.212211898362998},{"x":-16.25,"y":2.625,"group":"14","label":"S14","expected":9.20886962381241},{"x":-14.625,"y":-7.5,"group":"16","label":"S16","expected":9.207162747814277}],"elliptical:mean:200":[{"x":-8.125,"y":-1.375,"group":"OB","label":"Outer bull","expected":5.115657274192709},{"x":-6.125,"y":-1.375,"group":"IB","label":"Inner bull","expected":5.115197214699106},{"x":-11.75,"y":-10.75,"group":"16","label":"S16","expected":5.11067174761661},{"x":-11.125,"y":-11.375,"group":"7","label":"S7","expected":5.110620556677213},{"x":-14.875,"y":-5.625,"group":"8","label":"S8","expected":5.109979312470794}],"elliptical:mean:400":[{"x":-6.125,"y":-1.25,"group":"IB","label":"Inner bull","expected":1.6121249523594425},{"x":-6.25,"y":-1.25,"group":"OB","label":"Outer bull","expected":1.612124622998927},{"x":-8.625,"y":-13.375,"group":"7","label":"S7","expected":1.6115042787449319},{"x":-6.25,"y":-14.625,"group":"19","label":"S19","expected":1.6114720571057315},{"x":-11.25,"y":-11.25,"group":"16","label":"S16","expected":1.611408549661195}],"elliptical:mean:800":[{"x":-5.625,"y":-1.25,"group":"IB","label":"Inner bull","expected":0.4294661712964519},{"x":-6,"y":-2.125,"group":"OB","label":"Outer bull","expected":0.4294658887445727},{"x":-8.625,"y":-13.375,"group":"7","label":"S7","expected":0.4294207805805174},{"x":-6,"y":-14.75,"group":"19","label":"S19","expected":0.4294203806386429},{"x":-11.25,"y":-11.25,"group":"16","label":"S16","expected":0.42941060105287454}],"skew:mean:2":[{"x":-11.640625,"y":103.015625,"group":"20","label":"T20","expected":57.425419723214326},{"x":-42.6640625,"y":-93.8125,"group":"19","label":"T19","expected":55.02827395856353},{"x":68.37074508704173,"y":78.07423221836957,"group":"18","label":"T18","expected":52.926658837715955},{"x":0,"y":1.484375,"group":"IB","label":"Inner bull","expected":49.882505368929344},{"x":42.5625,"y":-93.859375,"group":"17","label":"T17","expected":49.233783725861045}],"skew:mean:5":[{"x":-5.281249999999994,"y":100.9703125,"group":"20","label":"T20","expected":42.0655907423476},{"x":-0.0078125,"y":-1.265625,"group":"IB","label":"Inner bull","expected":41.907087699313394},{"x":-38.717982218369514,"y":-97.8861187849189,"group":"19","label":"T19","expected":40.68989719421473},{"x":63.1875,"y":80.1640625,"group":"18","label":"T18","expected":40.028995388805384},{"x":-87.4140625,"y":-56.046875,"group":"16","label":"T16","expected":38.33400011898219}],"skew:mean:10":[{"x":-0.2734375,"y":97.4453125,"group":"20","label":"S20","expected":31.729344308759337},{"x":-33.234375,"y":-103.375,"group":"19","label":"S19","expected":30.551486327300868},{"x":-0.1640625,"y":-3.3125,"group":"IB","label":"Inner bull","expected":29.004294916244152},{"x":58.9921875,"y":80.3828125,"group":"18","label":"T18","expected":28.871343627895836},{"x":-0.21875,"y":-6.3515625,"group":"OB","label":"Outer bull","expected":28.502218593567086}],"skew:mean:15":[{"x":-0.625,"y":95.375,"group":"20","label":"S20","expected":26.072527913649807},{"x":-33.875,"y":-107.125,"group":"19","label":"S19","expected":25.631852029335654},{"x":33.125,"y":-107.625,"group":"17","label":"S17","expected":22.718868326487453},{"x":60.125,"y":78,"group":"18","label":"S18","expected":22.51420781215197},{"x":-0.625,"y":-6.75,"group":"OB","label":"Outer bull","expected":22.117491700532447}],"skew:mean:20":[{"x":-35.375,"y":-111.125,"group":"19","label":"S19","expected":21.94862083080885},{"x":-1,"y":97,"group":"20","label":"S20","expected":21.748514706397515},{"x":34,"y":-112.25,"group":"17","label":"S17","expected":19.167274841906643},{"x":-99.375,"y":19.375,"group":"14","label":"T14","expected":18.92826264115619},{"x":-99.75,"y":15.75,"group":"11","label":"T11","expected":18.85955672871605}],"skew:mean:30":[{"x":-1.875,"y":119.875,"group":"20","label":"S20","expected":17.415652094680457},{"x":-38.25,"y":-114.75,"group":"19","label":"S19","expected":16.636122569786824},{"x":-98.625,"y":9.375,"group":"11","label":"S11","expected":15.969882121764986},{"x":-97.75,"y":15.5,"group":"14","label":"S14","expected":15.901042034530136},{"x":-46.75,"y":-91.75,"group":"7","label":"T7","expected":15.21805085724028}],"skew:mean:40":[{"x":-3.125,"y":101.25,"group":"20","label":"T20","expected":14.56108493954689},{"x":-96.875,"y":1,"group":"11","label":"S11","expected":14.544728936657538},{"x":-94.625,"y":15,"group":"14","label":"S14","expected":14.402414734323857},{"x":-94.625,"y":-15,"group":"8","label":"S8","expected":14.340817775068281},{"x":-13,"y":82,"group":"5","label":"S5","expected":13.89018098422156}],"skew:mean:60":[{"x":-78.75,"y":-3,"group":"11","label":"S11","expected":12.875131339916734},{"x":-78.5,"y":-12.5,"group":"8","label":"S8","expected":12.852075560043744},{"x":-75.75,"y":12,"group":"14","label":"S14","expected":12.814832743219943},{"x":-64.75,"y":-33,"group":"16","label":"S16","expected":12.6402002331827},{"x":-11,"y":48.125,"group":"5","label":"S5","expected":12.585715669932979}],"skew:mean:80":[{"x":-36.25,"y":5.5,"group":"11","label":"S11","expected":11.903401988769106},{"x":-36.125,"y":5.75,"group":"14","label":"S14","expected":11.90339092185206},{"x":-27.375,"y":14,"group":"9","label":"S9","expected":11.88709968959771},{"x":-42.5,"y":-6.75,"group":"8","label":"S8","expected":11.877214433062706},{"x":-19.125,"y":19.125,"group":"12","label":"S12","expected":11.851287026538786}],"skew:mean:120":[{"x":-16,"y":-26.625,"group":"7","label":"S7","expected":9.574106185043547},{"x":-14,"y":-27.5,"group":"19","label":"S19","expected":9.57303755320892},{"x":-21,"y":-21,"group":"16","label":"S16","expected":9.560807344981713},{"x":-4,"y":-25.625,"group":"3","label":"S3","expected":9.543209156455665},{"x":-8.75,"y":-13.25,"group":"OB","label":"Outer bull","expected":9.529788835839197}],"skew:mean:200":[{"x":-8.25,"y":-94,"group":"3","label":"S3","expected":5.49840639497266},{"x":-14.875,"y":-93.875,"group":"19","label":"S19","expected":5.4931455215051495},{"x":14,"y":-88.375,"group":"17","label":"S17","expected":5.438682906958049},{"x":-34.5,"y":-67.625,"group":"7","label":"S7","expected":5.373931554809605},{"x":26,"y":-51,"group":"2","label":"S2","expected":5.259623381953228}],"skew:mean:400":[{"x":0,"y":-170,"group":"3","label":"D3","expected":1.7470144953792668},{"x":-26.625,"y":-167.875,"group":"19","label":"D19","expected":1.7398532936216307},{"x":26.5,"y":-167.25,"group":"17","label":"D17","expected":1.730298509117181},{"x":-72,"y":-141.25,"group":"7","label":"S7","expected":1.6622791485775688},{"x":66,"y":-129.5,"group":"2","label":"S2","expected":1.6398684607552516}],"skew:mean:800":[{"x":0,"y":-170,"group":"3","label":"D3","expected":0.43977108483637306},{"x":-26.625,"y":-167.875,"group":"19","label":"D19","expected":0.4389724570024124},{"x":26.625,"y":-167.875,"group":"17","label":"D17","expected":0.43836936855750874},{"x":-77.25,"y":-151.375,"group":"7","label":"D7","expected":0.43127288807161046},{"x":77.25,"y":-151.375,"group":"2","label":"D2","expected":0.42955688786969964}],"skew:mode:2":[{"x":-10.4375,"y":104.4375,"group":"20","label":"T20","expected":57.419241038059525},{"x":-42.65625,"y":-92.5234375,"group":"19","label":"T19","expected":55.02827224866879},{"x":68.3671875,"y":79.3671875,"group":"18","label":"T18","expected":52.926657839097444},{"x":0,"y":2.7734375,"group":"IB","label":"Inner bull","expected":49.882505695981095},{"x":42.5703125,"y":-92.5625,"group":"17","label":"T17","expected":49.23378617092659}],"skew:mode:5":[{"x":-5.265625,"y":104.203125,"group":"20","label":"T20","expected":42.06559184934872},{"x":-0.0078125,"y":1.9609375,"group":"IB","label":"Inner bull","expected":41.9070883495456},{"x":-38.725794718369514,"y":-94.6517437849189,"group":"19","label":"T19","expected":40.689898075688255},{"x":63.1796875,"y":83.3984375,"group":"18","label":"T18","expected":40.02899408634565},{"x":-87.4140625,"y":-52.8125,"group":"16","label":"T16","expected":38.33399863922445}],"skew:mode:10":[{"x":-0.2734375,"y":103.90625,"group":"20","label":"T20","expected":31.72934440674302},{"x":-33.233607218369514,"y":-96.9173687849189,"group":"19","label":"T19","expected":30.551485730598934},{"x":-0.1640625,"y":3.1484375,"group":"IB","label":"Inner bull","expected":29.004294984806304},{"x":58.9921875,"y":86.84375,"group":"18","label":"T18","expected":28.8713436338402},{"x":-0.125,"y":6.3515625,"group":"OB","label":"Outer bull","expected":28.50013556746061}],"skew:mode:15":[{"x":-0.625,"y":105.125,"group":"20","label":"T20","expected":26.072567963345882},{"x":-33.875,"y":-97.375,"group":"19","label":"T19","expected":25.63186567676075},{"x":33.125,"y":-97.875,"group":"17","label":"T17","expected":22.718871222859647},{"x":60.125,"y":87.625,"group":"18","label":"T18","expected":22.514155125936835},{"x":-0.625,"y":3,"group":"IB","label":"Inner bull","expected":22.117534088454235}],"skew:mode:20":[{"x":-35.375,"y":-98.125,"group":"19","label":"T19","expected":21.94861540582126},{"x":-1,"y":109.875,"group":"20","label":"S20","expected":21.748525262864753},{"x":34,"y":-99.375,"group":"17","label":"T17","expected":19.167257313333415},{"x":-99.375,"y":32.25,"group":"14","label":"T14","expected":18.92824968046587},{"x":-44.75,"y":-87.75,"group":"7","label":"S7","expected":18.89849290295167}],"skew:mode:30":[{"x":-1.875,"y":139.25,"group":"20","label":"S20","expected":17.415652110233193},{"x":-38.25,"y":-95.375,"group":"19","label":"T19","expected":16.636121865181597},{"x":-43,"y":-84.375,"group":"7","label":"S7","expected":16.12496231958064},{"x":-98.625,"y":28.75,"group":"14","label":"T14","expected":15.96988074139317},{"x":-98.5,"y":15.5,"group":"11","label":"T11","expected":15.668052816600643}],"skew:mode:40":[{"x":-3.125,"y":127,"group":"20","label":"S20","expected":14.56108332716455},{"x":-96.875,"y":26.875,"group":"14","label":"T14","expected":14.544730375631078},{"x":-96.375,"y":15.25,"group":"11","label":"S11","expected":14.437563276482324},{"x":-91.75,"y":46.75,"group":"9","label":"T9","expected":14.262124367321238},{"x":-44.125,"y":-70.625,"group":"7","label":"S7","expected":13.823029174177133}],"skew:mode:60":[{"x":-78.75,"y":35.75,"group":"14","label":"S14","expected":12.875131310650897},{"x":-77.5,"y":39.5,"group":"9","label":"S9","expected":12.870935550244406},{"x":-75.875,"y":12,"group":"11","label":"S11","expected":12.736941562910475},{"x":-58.75,"y":58.75,"group":"12","label":"S12","expected":12.648109983324277},{"x":-11,"y":86.875,"group":"20","label":"S20","expected":12.585715789451413}],"skew:mode:80":[{"x":-36.25,"y":57.125,"group":"12","label":"S12","expected":11.9034013963127},{"x":-31,"y":60.875,"group":"5","label":"S5","expected":11.899127985089805},{"x":-47,"y":46.875,"group":"9","label":"S9","expected":11.878312885197884},{"x":-11,"y":69.5,"group":"20","label":"S20","expected":11.811669284396787},{"x":-55,"y":28,"group":"14","label":"S14","expected":11.744478695118723}],"skew:mode:120":[{"x":-16,"y":50.875,"group":"5","label":"S5","expected":9.574105730515567},{"x":-8.125,"y":51.625,"group":"20","label":"S20","expected":9.560783980667406},{"x":-24,"y":47,"group":"12","label":"S12","expected":9.557637376294757},{"x":-32.125,"y":32,"group":"9","label":"S9","expected":9.457418031831951},{"x":8,"y":50.5,"group":"1","label":"S1","expected":9.45129052827665}],"skew:mode:200":[{"x":-8.25,"y":35.25,"group":"5","label":"S5","expected":5.498406530580958},{"x":-6,"y":38,"group":"20","label":"S20","expected":5.497373752250171},{"x":-14.75,"y":28.875,"group":"12","label":"S12","expected":5.490898032273091},{"x":5,"y":31.5,"group":"1","label":"S1","expected":5.47677879767242},{"x":-5.25,"y":15,"group":"OB","label":"Outer bull","expected":5.471056591048562}],"skew:mode:400":[{"x":-6.125,"y":18.5,"group":"5","label":"S5","expected":1.774453091819837},{"x":-5.25,"y":15,"group":"OB","label":"Outer bull","expected":1.774365051718553},{"x":-8,"y":15.625,"group":"12","label":"S12","expected":1.7743487492931984},{"x":-3,"y":19,"group":"20","label":"S20","expected":1.774309795883511},{"x":-11.375,"y":11.25,"group":"9","label":"S9","expected":1.7737187927558662}],"skew:mode:800":[{"x":-5.625,"y":8.875,"group":"OB","label":"Outer bull","expected":0.476304359686335},{"x":-4,"y":4.875,"group":"IB","label":"Inner bull","expected":0.4762943412151601},{"x":-6,"y":14.75,"group":"5","label":"S5","expected":0.4762889970054643},{"x":-7.625,"y":14,"group":"12","label":"S12","expected":0.4762885677406897},{"x":-2.5,"y":15.875,"group":"20","label":"S20","expected":0.4762717332053836}]}</script>
+<script type="text/plain" id="rank-source">
+// SPDX-License-Identifier: MPL-2.0
+/* Expected-score maps use a zero-padded cross-correlation in millimetres. */
+(function (root) {
+  "use strict";
+
+  const cache = new Map();
+
+  function fft(real, imaginary, inverse) {
+    const length = real.length;
+    for (let index = 1, reversed = 0; index < length; index++) {
+      let bit = length >> 1;
+      for (; reversed & bit; bit >>= 1) reversed ^= bit;
+      reversed ^= bit;
+      if (index < reversed) {
+        [real[index], real[reversed]] = [real[reversed], real[index]];
+        [imaginary[index], imaginary[reversed]] = [imaginary[reversed], imaginary[index]];
+      }
+    }
+    for (let width = 2; width <= length; width *= 2) {
+      const phase = (inverse ? 2 : -2) * Math.PI / width;
+      const phaseReal = Math.cos(phase);
+      const phaseImaginary = Math.sin(phase);
+      for (let start = 0; start < length; start += width) {
+        let weightReal = 1;
+        let weightImaginary = 0;
+        for (let offset = 0; offset < width / 2; offset++) {
+          const even = start + offset;
+          const odd = even + width / 2;
+          const oddReal = real[odd] * weightReal - imaginary[odd] * weightImaginary;
+          const oddImaginary = real[odd] * weightImaginary + imaginary[odd] * weightReal;
+          real[odd] = real[even] - oddReal;
+          imaginary[odd] = imaginary[even] - oddImaginary;
+          real[even] += oddReal;
+          imaginary[even] += oddImaginary;
+          const nextReal = weightReal * phaseReal - weightImaginary * phaseImaginary;
+          weightImaginary = weightReal * phaseImaginary + weightImaginary * phaseReal;
+          weightReal = nextReal;
+        }
+      }
+    }
+    if (inverse) {
+      for (let index = 0; index < length; index++) {
+        real[index] /= length;
+        imaginary[index] /= length;
+      }
+    }
+  }
+
+  function fft2(real, imaginary, length, inverse) {
+    const rowReal = new Float64Array(length);
+    const rowImaginary = new Float64Array(length);
+    for (let row = 0; row < length; row++) {
+      const start = row * length;
+      rowReal.set(real.subarray(start, start + length));
+      rowImaginary.set(imaginary.subarray(start, start + length));
+      fft(rowReal, rowImaginary, inverse);
+      real.set(rowReal, start);
+      imaginary.set(rowImaginary, start);
+    }
+    for (let column = 0; column < length; column++) {
+      for (let row = 0; row < length; row++) {
+        rowReal[row] = real[row * length + column];
+        rowImaginary[row] = imaginary[row * length + column];
+      }
+      fft(rowReal, rowImaginary, inverse);
+      for (let row = 0; row < length; row++) {
+        real[row * length + column] = rowReal[row];
+        imaginary[row * length + column] = rowImaginary[row];
+      }
+    }
+  }
+
+  function boardTransform(step) {
+    if (cache.has(step)) return cache.get(step);
+    const model = root.DartsModel;
+    const extent = Math.ceil(171 / step);
+    let length = 1;
+    while (length < extent * 4 + 1) length *= 2;
+    const real = new Float64Array(length * length);
+    const imaginary = new Float64Array(length * length);
+    const samples = 6;
+    for (let y = -extent; y <= extent; y++) {
+      for (let x = -extent; x <= extent; x++) {
+        let total = 0;
+        for (let sy = 0; sy < samples; sy++) {
+          for (let sx = 0; sx < samples; sx++) {
+            total += model.board(
+              (x + (sx + 0.5) / samples - 0.5) * step,
+              (y + (sy + 0.5) / samples - 0.5) * step
+            ).score;
+          }
+        }
+        real[((y + length) % length) * length + (x + length) % length] = total / (samples * samples);
+      }
+    }
+    fft2(real, imaginary, length, false);
+    const transform = { real, imaginary, length, extent };
+    cache.set(step, transform);
+    return transform;
+  }
+
+  function scoreMap(model, step) {
+    const board = boardTransform(step);
+    const { length, extent } = board;
+    const real = new Float64Array(length * length);
+    const imaginary = new Float64Array(length * length);
+    const supportRadius = 16 * Math.max(model.sx, model.sy) / step;
+    const biasX = (model.biasX ?? 0) / step;
+    const biasY = (model.biasY ?? 0) / step;
+    const minimumX = Math.max(-extent * 2, Math.floor(biasX - supportRadius));
+    const maximumX = Math.min(extent * 2, Math.ceil(biasX + supportRadius));
+    const minimumY = Math.max(-extent * 2, Math.floor(biasY - supportRadius));
+    const maximumY = Math.min(extent * 2, Math.ceil(biasY + supportRadius));
+    const kernelSamples = Math.min(model.sx, model.sy) < step * 0.8 ? 6 : 1;
+    // Only offsets joining two points on the board can contribute. Padding prevents wraparound.
+    for (let y = minimumY; y <= maximumY; y++) {
+      for (let x = minimumX; x <= maximumX; x++) {
+        let probability = 0;
+        for (let sy = 0; sy < kernelSamples; sy++) {
+          for (let sx = 0; sx < kernelSamples; sx++) {
+            probability += root.DartsModel.density(model,
+              (x + (sx + 0.5) / kernelSamples - 0.5) * step,
+              (y + (sy + 0.5) / kernelSamples - 0.5) * step);
+          }
+        }
+        real[((y + length) % length) * length + (x + length) % length] =
+          probability * step * step / (kernelSamples * kernelSamples);
+      }
+    }
+    fft2(real, imaginary, length, false);
+    for (let index = 0; index < real.length; index++) {
+      const kernelReal = real[index];
+      const kernelImaginary = imaginary[index];
+      real[index] = board.real[index] * kernelReal + board.imaginary[index] * kernelImaginary;
+      imaginary[index] = board.imaginary[index] * kernelReal - board.real[index] * kernelImaginary;
+    }
+    fft2(real, imaginary, length, true);
+    return { real, length, extent };
+  }
+
+  function search(config, options = {}) {
+    const model = root.DartsModel.make(config);
+    const step = options.step || 1;
+    const map = scoreMap(model, step);
+    const best = new Map();
+    for (let y = -map.extent; y <= map.extent; y++) {
+      for (let x = -map.extent; x <= map.extent; x++) {
+        const point = root.DartsModel.board(x * step, y * step);
+        if (point.group === "miss") continue;
+        const value = map.real[((y + map.length) % map.length) * map.length + (x + map.length) % map.length];
+        const previous = best.get(point.group);
+        if (!previous || value > previous.expected) {
+          best.set(point.group, { x: x * step, y: y * step, group: point.group, label: point.label, expected: value });
+        }
+      }
+    }
+    const candidates = Array.from(best.values()).sort((a, b) => b.expected - a.expected);
+    // The full map locates each group's optimum. Direct integration removes cell averaging bias
+    // for every group and permits submillimetre aim coordinates. Tight spreads also
+    // start from each bed's center to avoid raster phase choosing an arbitrary ridge point.
+    const refined = candidates.map((candidate) => {
+      let center = bedCenter(candidate);
+      if (model.radius <= 10 && (model.biasX || model.biasY)) {
+        const landingX = candidate.x + model.biasX;
+        const landingY = candidate.y + model.biasY;
+        const landing = root.DartsModel.board(landingX, landingY);
+        if (landing.group !== "miss") {
+          const landingCenter = bedCenter({ ...landing, x: landingX, y: landingY });
+          const x = landingCenter.x - model.biasX;
+          const y = landingCenter.y - model.biasY;
+          if (root.DartsModel.board(x, y).group === candidate.group) center = { ...candidate, x, y };
+        }
+      }
+      let winner = refine(model, candidate, step, center);
+      if (model.radius <= 10) {
+        const centered = refine(model, center, step, center);
+        if (centered.expected > winner.expected + 0.000001 ||
+            (Math.abs(centered.expected - winner.expected) <= 0.000001 &&
+             Math.hypot(centered.x - center.x, centered.y - center.y) <
+             Math.hypot(winner.x - center.x, winner.y - center.y))) {
+          winner = centered;
+        }
+      }
+      return winner;
+    });
+    refined.sort((a, b) => b.expected - a.expected);
+    return refined.slice(0, options.count || 5);
+  }
+
+  function bedCenter(candidate) {
+    const model = root.DartsModel;
+    const rings = model.radii;
+    let radius;
+    if (candidate.group === "IB") return { ...candidate, x: 0, y: 0 };
+    if (candidate.group === "OB") return { ...candidate, x: 0, y: (rings.ib + rings.ob) / 2 };
+    const distance = Math.hypot(candidate.x, candidate.y);
+    if (candidate.label.startsWith("T")) radius = (rings.ti + rings.to) / 2;
+    else if (candidate.label.startsWith("D")) radius = (rings.di + rings.do) / 2;
+    else radius = distance < rings.ti ? (rings.ob + rings.ti) / 2 : (rings.to + rings.di) / 2;
+    const index = model.sectors.indexOf(Number(candidate.group));
+    const angle = Math.PI / 2 - index * Math.PI / 10;
+    return { ...candidate, x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+  }
+
+  function refine(model, candidate, step, center) {
+    const evaluated = new Map();
+    function evaluate(x, y) {
+      const key = `${x},${y}`;
+      if (!evaluated.has(key)) evaluated.set(key, root.DartsModel.expected(model, x, y, 0.0001));
+      return evaluated.get(key);
+    }
+    let best = { ...candidate, expected: evaluate(candidate.x, candidate.y) };
+    const minimumStep = model.radius <= 10 ? 1 / 128 : 0.125;
+    const tieTolerance = model.radius <= 10 ? 1e-7 : 1e-10;
+    for (let distance = step; distance >= minimumStep; distance /= 2) {
+      let changed = true;
+      let iterations = 0;
+      while (changed && iterations++ < 8) {
+        changed = false;
+        const origin = best;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+          const x = origin.x + dx * distance;
+          const y = origin.y + dy * distance;
+          const point = root.DartsModel.board(x, y);
+          if (point.group !== candidate.group) continue;
+          const expected = evaluate(x, y);
+          const closerToCenter = Math.hypot(x - center.x, y - center.y) <
+            Math.hypot(best.x - center.x, best.y - center.y);
+          if (expected > best.expected + tieTolerance ||
+              (model.radius <= 10 && Math.abs(expected - best.expected) <= tieTolerance && closerToCenter)) {
+            best = { x, y, group: point.group, label: point.label, expected };
+            changed = true;
+          }
+        }
+      }
+    }
+    best.expected = root.DartsModel.expected(model, best.x, best.y);
+    return best;
+  }
+
+  root.DartsRank = { search };
+})(globalThis);
+
+</script>
+<script id="board-source">
+// SPDX-License-Identifier: MPL-2.0
+(function () {
+  "use strict";
+
+  const SECTOR_COLORS = ["#252928", "#f0e5c9"];
+  const RING_COLORS = ["#c43b34", "#22734e"];
+  const BOARD_RADIUS = 225.5;
+  const ANGLE_STEP = Math.PI / 10;
+
+  function sectorStart(index) {
+    return -Math.PI / 2 - ANGLE_STEP / 2 + index * ANGLE_STEP;
+  }
+
+  function sectorPath(context, centerX, centerY, innerRadius, outerRadius, start, end) {
+    context.beginPath();
+    context.arc(centerX, centerY, outerRadius, start, end);
+    context.arc(centerX, centerY, innerRadius, end, start, true);
+    context.closePath();
+  }
+
+  function makeDensityCanvas(model, aim, width, height, unit) {
+    // Limit fine sampling to the visible part of the distribution. A very
+    // narrow grouping then occupies a small image even on a large display.
+    const sigma = Math.min(model.sx, model.sy);
+    const reach = 9 * Math.max(model.sx, model.sy / model.sdRaw);
+    const cx = aim.centerX + (aim.x + model.modeX) * unit;
+    const cy = aim.centerY - (aim.y + model.modeY) * unit;
+    const left = Math.max(0, cx - reach * unit);
+    const right = Math.min(width, cx + reach * unit);
+    const top = Math.max(0, cy - reach * unit);
+    const bottom = Math.min(height, cy + reach * unit);
+    if (left >= right || top >= bottom) return null;
+    const canvas = document.createElement("canvas");
+    const spacing = Math.max(0.1, Math.min(3, sigma * unit / 4));
+    canvas.width = Math.max(1, Math.min(1024, Math.ceil((right - left) / spacing)));
+    canvas.height = Math.max(1, Math.min(1024, Math.ceil((bottom - top) / spacing)));
+    const context = canvas.getContext("2d");
+    const image = context.createImageData(canvas.width, canvas.height);
+    const peak = DartsModel.density(model, model.modeX, model.modeY);
+    for (let row = 0; row < canvas.height; row++) {
+      const y = top + (row + 0.5) * (bottom - top) / canvas.height;
+      const dy = (aim.centerY - y) / unit - aim.y;
+      for (let col = 0; col < canvas.width; col++) {
+        const x = left + (col + 0.5) * (right - left) / canvas.width;
+        const dx = (x - aim.centerX) / unit - aim.x;
+        const relative = DartsModel.density(model, dx, dy) / peak;
+        if (relative < 0.004) continue;
+        const intensity = Math.min(1, Math.sqrt(relative));
+        const i = (row * canvas.width + col) * 4;
+        image.data[i] = 241;
+        image.data[i + 1] = 105 + Math.round(78 * intensity);
+        image.data[i + 2] = 34;
+        image.data[i + 3] = Math.round(156 * intensity);
+      }
+    }
+    context.putImageData(image, 0, 0);
+    return {canvas, left, top, width: right - left, height: bottom - top};
+  }
+
+  function mount(canvas, onAim) {
+    const context = canvas.getContext("2d");
+    const state = {
+      aim: { x: 0, y: 0 },
+      density: false,
+      hits: false,
+      mode: "aim",
+      model: null,
+      points: [],
+      rankings: [],
+      selected: 0,
+    };
+    let width = 0;
+    let height = 0;
+    let pixelRatio = 1;
+    let baseUnit = 1;
+    let densityCanvas = null;
+    let densityKey = "";
+    let zoomEnabled = false;
+    const zoomFactor = 4;
+    let cameraX = 0;
+    let cameraY = 0;
+    const pointers = new Map();
+    let multiplePointers = false;
+
+    canvas.tabIndex = canvas.tabIndex < 0 ? 0 : canvas.tabIndex;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Interactive standard dartboard. Click to choose an aim point. Use arrow keys to move it.");
+    canvas.style.touchAction = "manipulation";
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nextWidth = Math.max(1, rect.width);
+      const nextHeight = Math.max(1, rect.height);
+      const nextRatio = Math.min(3, window.devicePixelRatio || 1);
+      if (nextWidth === width && nextHeight === height && nextRatio === pixelRatio) return;
+
+      width = nextWidth;
+      height = nextHeight;
+      pixelRatio = nextRatio;
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      baseUnit = Math.min(width, height) * 0.475 / BOARD_RADIUS;
+      clampCamera();
+      densityCanvas = null;
+      densityKey = "";
+    }
+
+    function clampCamera() {
+      // The magnified viewport can reach every location visible at full size.
+      const maxX = width * (1 - 1 / zoomFactor) / (2 * baseUnit);
+      const maxY = height * (1 - 1 / zoomFactor) / (2 * baseUnit);
+      cameraX = Math.max(-maxX, Math.min(maxX, cameraX));
+      cameraY = Math.max(-maxY, Math.min(maxY, cameraY));
+    }
+
+    function viewGeometry() {
+      const unit = baseUnit * (zoomEnabled ? zoomFactor : 1);
+      return {
+        centerX: width / 2 - (zoomEnabled ? cameraX * unit : 0),
+        centerY: height / 2 + (zoomEnabled ? cameraY * unit : 0),
+        unit,
+      };
+    }
+
+    function focusCamera(point) {
+      cameraX = point?.x ?? 0;
+      cameraY = point?.y ?? 0;
+      clampCamera();
+    }
+
+    function fillCircle(radius, color) {
+      context.beginPath();
+      context.arc(0, 0, radius, 0, Math.PI * 2);
+      context.fillStyle = color;
+      context.fill();
+    }
+
+    function drawBoard(centerX, centerY, unit) {
+      const radii = globalThis.DartsModel.radii;
+      context.save();
+      context.translate(centerX, centerY);
+      context.scale(unit, unit);
+
+      context.save();
+      context.shadowColor = "rgba(18, 19, 17, 0.35)";
+      context.shadowBlur = 3;
+      context.shadowOffsetY = 2;
+      fillCircle(BOARD_RADIUS, "#111513");
+      context.restore();
+      fillCircle(221.7, "#302f2b");
+      fillCircle(217, "#191d1b");
+      fillCircle(207, "#252927");
+      fillCircle(radii.do, "#77776c");
+
+      for (let index = 0; index < 20; index += 1) {
+        const start = sectorStart(index);
+        const end = start + ANGLE_STEP;
+        const baseColor = SECTOR_COLORS[index % 2];
+
+        sectorPath(context, 0, 0, radii.ti, radii.to, start, end);
+        context.fillStyle = RING_COLORS[index % 2];
+        context.fill();
+
+        sectorPath(context, 0, 0, radii.to, radii.di, start, end);
+        context.fillStyle = baseColor;
+        context.fill();
+
+        sectorPath(context, 0, 0, radii.di, radii.do, start, end);
+        context.fillStyle = RING_COLORS[index % 2];
+        context.fill();
+
+        sectorPath(context, 0, 0, radii.ob, radii.ti, start, end);
+        context.fillStyle = baseColor;
+        context.fill();
+      }
+
+      fillCircle(radii.ob, RING_COLORS[1]);
+      fillCircle(radii.ib, RING_COLORS[0]);
+
+      context.lineWidth = 0.85;
+      context.strokeStyle = "rgba(18, 22, 19, 0.78)";
+      for (let index = 0; index < 20; index += 1) {
+        const angle = -Math.PI / 2 - ANGLE_STEP / 2 + index * ANGLE_STEP;
+        context.beginPath();
+        context.moveTo(Math.cos(angle) * radii.ob, Math.sin(angle) * radii.ob);
+        context.lineTo(Math.cos(angle) * radii.do, Math.sin(angle) * radii.do);
+        context.stroke();
+      }
+
+      for (const radius of [radii.ib, radii.ob, radii.ti, radii.to, radii.di, radii.do]) {
+        context.beginPath();
+        context.arc(0, 0, radius, 0, Math.PI * 2);
+        context.stroke();
+      }
+
+      context.font = "500 18px Roboto, system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      const sectors = globalThis.DartsModel.sectors;
+      for (let index = 0; index < sectors.length; index += 1) {
+        const angle = -Math.PI / 2 + index * ANGLE_STEP;
+        const radius = 195;
+        context.fillStyle = "#f5f0e2";
+        context.fillText(String(sectors[index]), Math.cos(angle) * radius, Math.sin(angle) * radius + 0.3);
+      }
+
+      context.beginPath();
+      context.arc(0, 0, BOARD_RADIUS, 0, Math.PI * 2);
+      context.lineWidth = 0.8;
+      context.strokeStyle = "#77766d";
+      context.stroke();
+
+      context.restore();
+    }
+
+    function drawDensity(model, aim, unit) {
+      if (!state.density) return;
+      const view = viewGeometry();
+      const key = [model.sx, model.sy, model.angle, model.alpha, model.centerRaw,
+        model.biasX, model.biasY, model.meanX, model.meanY, model.modeX, model.modeY,
+        aim.x, aim.y, width, height, view.centerX, view.centerY, unit].join(",");
+      if (densityKey !== key) {
+        densityCanvas = makeDensityCanvas(model, {...aim, centerX: view.centerX, centerY: view.centerY}, width, height, unit);
+        densityKey = key;
+      }
+      if (densityCanvas) {
+        const layer = densityCanvas;
+        context.drawImage(layer.canvas, layer.left, layer.top, layer.width, layer.height);
+      }
+    }
+
+    function drawHits(points, centerX, centerY, unit) {
+      if (!state.hits || !Array.isArray(points)) return;
+      context.save();
+      context.fillStyle = "rgba(24, 76, 126, 0.66)";
+      context.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      context.lineWidth = 1;
+      if (points.length <= 12000) {
+        context.beginPath();
+        for (let index = 0; index < points.length; index += 1) {
+          const point = points[index];
+          const x = centerX + point.x * unit;
+          const y = centerY - point.y * unit;
+          context.moveTo(x + 2.8, y);
+          context.arc(x, y, 2.8, 0, Math.PI * 2);
+        }
+        context.fill();
+        context.stroke();
+      } else {
+        const pointsCanvas = document.createElement("canvas");
+        pointsCanvas.width = canvas.width;
+        pointsCanvas.height = canvas.height;
+        const pointsContext = pointsCanvas.getContext("2d");
+        const image = pointsContext.createImageData(pointsCanvas.width, pointsCanvas.height);
+        const radius = Math.max(1, Math.ceil(2.8 * pixelRatio));
+        const centerXDevice = centerX * pixelRatio;
+        const centerYDevice = centerY * pixelRatio;
+        for (const point of points) {
+          const x = Math.round(centerXDevice + point.x * unit * pixelRatio);
+          const y = Math.round(centerYDevice - point.y * unit * pixelRatio);
+          for (let dy = -radius; dy <= radius; dy += 1) {
+            for (let dx = -radius; dx <= radius; dx += 1) {
+              if (dx * dx + dy * dy > radius * radius) continue;
+              const px = x + dx;
+              const py = y + dy;
+              if (px < 0 || px >= pointsCanvas.width || py < 0 || py >= pointsCanvas.height) continue;
+              const offset = (py * pointsCanvas.width + px) * 4;
+              image.data[offset] = 24;
+              image.data[offset + 1] = 76;
+              image.data[offset + 2] = 126;
+              image.data[offset + 3] = 196;
+            }
+          }
+        }
+        pointsContext.putImageData(image, 0, 0);
+        context.drawImage(pointsCanvas, 0, 0, width, height);
+      }
+      context.restore();
+    }
+
+    function drawObservations(points, centerX, centerY, unit) {
+      if (!Array.isArray(points) || points.length === 0) return;
+      const groups = new Map();
+      for (const point of points) {
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+        const key = `${point.x.toFixed(2)},${point.y.toFixed(2)}`;
+        const group = groups.get(key);
+        if (group) group.count += 1;
+        else groups.set(key, {x: point.x, y: point.y, count: 1});
+      }
+
+      context.save();
+      for (const point of groups.values()) {
+        const x = centerX + point.x * unit;
+        const y = centerY - point.y * unit;
+        const radius = point.count > 1 ? 7 : 4.2;
+        context.beginPath();
+        context.arc(x, y, radius + 1.5, 0, Math.PI * 2);
+        context.fillStyle = "#fff";
+        context.fill();
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.fillStyle = "#1768a1";
+        context.fill();
+        context.lineWidth = 1.4;
+        context.strokeStyle = "#102433";
+        context.stroke();
+        if (point.count > 1) {
+          context.font = "bold 9px system-ui, sans-serif";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillStyle = "#fff";
+          context.fillText(String(point.count), x, y + 0.4);
+        }
+      }
+      context.restore();
+    }
+
+    function rankMarkers() {
+      const {centerX, centerY, unit} = viewGeometry();
+      const targets = state.rankings.map((item, index) => ({
+        tx: centerX + item.x * unit, ty: centerY - item.y * unit, item, index,
+      })).filter(({tx, ty}) => tx >= 0 && tx <= width && ty >= 0 && ty <= height);
+      const markers = [];
+      for (const target of targets) {
+        // Prefer a badge above the aim. Fan crowded badges around their points
+        // in rank order, reserving room for any target's selection circle.
+        let best;
+        for (const radius of [28, 48, 68]) {
+          for (let k = 0; k < 10; k++) {
+            const angle = k * Math.PI / 5;
+            const x = target.tx + radius * Math.sin(angle);
+            const y = target.ty - radius * Math.cos(angle);
+            const room = Math.min(x - 13, width - x - 13, y - 13, height - y - 13,
+              ...targets.map(p => Math.hypot(x - p.tx, y - p.ty) - 24),
+              ...markers.map(p => Math.hypot(x - p.x, y - p.y) - 29));
+            if (!best || room > best.room) best = {x, y, room};
+            if (room >= 0) break;
+          }
+          if (best.room >= 0) break;
+        }
+        markers.push({...target, x: best.x, y: best.y});
+      }
+      return markers;
+    }
+
+    function drawRankings(centerX, centerY, unit) {
+      const marks = rankMarkers();
+      context.save();
+      for (const {tx, ty, x, y} of marks) {
+        context.beginPath();
+        context.moveTo(tx, ty);
+        context.lineTo(x, y);
+        context.strokeStyle = "#26342b";
+        context.lineWidth = 3;
+        context.stroke();
+        context.strokeStyle = "#fffaf0";
+        context.lineWidth = 1.3;
+        context.stroke();
+        context.beginPath();
+        context.arc(tx, ty, 2.5, 0, Math.PI * 2);
+        context.fillStyle = "#26342b";
+        context.fill();
+        context.stroke();
+      }
+      drawAim(state.aim, centerX, centerY, unit);
+      for (const {x, y, index} of marks) {
+        const isSelected = index === state.selected;
+        context.beginPath();
+        context.arc(x, y, 10.5, 0, Math.PI * 2);
+        context.fillStyle = isSelected ? "#ad2922" : "#23372d";
+        context.fill();
+        context.lineWidth = isSelected ? 3 : 1.5;
+        context.strokeStyle = "#fffaf0";
+        context.stroke();
+        context.font = "bold 12px system-ui, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillStyle = "#fff";
+        context.fillText(String(index + 1), x, y + 0.4);
+      }
+      context.restore();
+    }
+
+    function drawAim(aim, centerX, centerY, unit) {
+      if (!aim || !Number.isFinite(aim.x) || !Number.isFinite(aim.y)) return;
+      const x = centerX + aim.x * unit;
+      const y = centerY - aim.y * unit;
+      context.save();
+      context.beginPath();
+      context.arc(x, y, 9.2, 0, Math.PI * 2);
+      context.fillStyle = "#fff";
+      context.fill();
+      context.lineWidth = 2.7;
+      context.strokeStyle = "#171b19";
+      context.stroke();
+      context.beginPath();
+      context.arc(x, y, 5.4, 0, Math.PI * 2);
+      context.fillStyle = "#e52321";
+      context.fill();
+      context.lineWidth = 1;
+      context.strokeStyle = "#fff";
+      context.stroke();
+      context.restore();
+    }
+
+    function drawCalibrationReticle(centerX, centerY) {
+      context.save();
+      context.beginPath();
+      context.arc(centerX, centerY, 8, 0, Math.PI * 2);
+      context.strokeStyle = "#fff";
+      context.lineWidth = 3.2;
+      context.stroke();
+      context.beginPath();
+      context.arc(centerX, centerY, 8, 0, Math.PI * 2);
+      context.strokeStyle = "#27312c";
+      context.lineWidth = 1.1;
+      context.stroke();
+      context.beginPath();
+      context.moveTo(centerX - 11, centerY);
+      context.lineTo(centerX - 4.2, centerY);
+      context.moveTo(centerX + 4.2, centerY);
+      context.lineTo(centerX + 11, centerY);
+      context.moveTo(centerX, centerY - 11);
+      context.lineTo(centerX, centerY - 4.2);
+      context.moveTo(centerX, centerY + 4.2);
+      context.lineTo(centerX, centerY + 11);
+      context.strokeStyle = "#27312c";
+      context.lineWidth = 1.1;
+      context.stroke();
+      context.restore();
+    }
+
+    function drawCalibrationCursor(aim, centerX, centerY, unit) {
+      if (!aim || Math.hypot(aim.x, aim.y) < 0.1) return;
+      const x = centerX + aim.x * unit;
+      const y = centerY - aim.y * unit;
+      context.save();
+      context.beginPath();
+      context.arc(x, y, 7, 0, Math.PI * 2);
+      context.strokeStyle = "#fff";
+      context.lineWidth = 3;
+      context.stroke();
+      context.beginPath();
+      context.arc(x, y, 7, 0, Math.PI * 2);
+      context.strokeStyle = "#1768a1";
+      context.lineWidth = 1.5;
+      context.stroke();
+      context.beginPath();
+      context.moveTo(x - 10, y);
+      context.lineTo(x + 10, y);
+      context.moveTo(x, y - 10);
+      context.lineTo(x, y + 10);
+      context.strokeStyle = "#1768a1";
+      context.lineWidth = 1.2;
+      context.stroke();
+      context.restore();
+    }
+
+    function draw(nextState) {
+      const oldMode = state.mode;
+      const previousRank = oldMode === "rank" ? state.rankings[state.selected] : null;
+      const oldRankAim = previousRank ? {x: previousRank.x, y: previousRank.y} : null;
+      if (nextState && typeof nextState === "object") Object.assign(state, nextState);
+      resize();
+      if (zoomEnabled && oldMode !== state.mode) {
+        focusCamera(state.mode === "calibrate" ? {x: 0, y: 0} : state.aim);
+      } else if (zoomEnabled && state.mode === "rank") {
+        const selected = state.rankings[state.selected];
+        const changed = selected && (!oldRankAim || selected.x !== oldRankAim.x || selected.y !== oldRankAim.y);
+        if (changed) {
+          const {centerX, centerY, unit} = viewGeometry();
+          const x = centerX + selected.x * unit, y = centerY - selected.y * unit;
+          if (x < 0 || x > width || y < 0 || y > height) focusCamera(selected);
+        }
+      }
+      const { centerX, centerY, unit } = viewGeometry();
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      context.clearRect(0, 0, width, height);
+
+      if (!globalThis.DartsModel || !globalThis.DartsModel.radii) return;
+      drawBoard(centerX, centerY, unit);
+
+      if (state.mode === "calibrate") {
+        if (state.model) drawDensity(state.model, {x: 0, y: 0}, unit);
+        drawObservations(state.observations ?? state.points, centerX, centerY, unit);
+        drawCalibrationReticle(centerX, centerY);
+        drawCalibrationCursor(state.aim, centerX, centerY, unit);
+      } else {
+        if (state.aim && state.model) drawDensity(state.model, state.aim, unit);
+        drawHits(state.points, centerX, centerY, unit);
+        if (state.mode === "rank") drawRankings(centerX, centerY, unit);
+        else drawAim(state.aim, centerX, centerY, unit);
+      }
+    }
+
+    function pointFromEvent(event) {
+      const rect = canvas.getBoundingClientRect();
+      const { centerX, centerY, unit } = viewGeometry();
+      return {
+        x: (event.clientX - rect.left - centerX) / unit,
+        y: (centerY - (event.clientY - rect.top)) / unit,
+      };
+    }
+
+    function pointerDown(event) {
+      if (event.button !== 0 || pointers.has(event.pointerId)) return;
+      if (pointers.size === 0) multiplePointers = false;
+      if (pointers.size > 0) {
+        multiplePointers = true;
+        for (const pointer of pointers.values()) pointer.suppressed = true;
+      }
+      pointers.set(event.pointerId, {
+        startX: event.clientX,
+        startY: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        dragged: false,
+        suppressed: multiplePointers,
+      });
+      if (typeof canvas.setPointerCapture === "function") {
+        canvas.setPointerCapture(event.pointerId);
+      }
+    }
+
+    function pointerMove(event) {
+      const pointer = pointers.get(event.pointerId);
+      if (!pointer) return;
+      let dx = event.clientX - pointer.lastX;
+      let dy = event.clientY - pointer.lastY;
+      pointer.lastX = event.clientX;
+      pointer.lastY = event.clientY;
+      if (!pointer.dragged && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) >= 6) {
+        pointer.dragged = true;
+        dx = event.clientX - pointer.startX;
+        dy = event.clientY - pointer.startY;
+      }
+      if (!zoomEnabled || !pointer.dragged || multiplePointers) return;
+      if (!dx && !dy) return;
+      const {unit} = viewGeometry();
+      cameraX -= dx / unit;
+      cameraY += dy / unit;
+      clampCamera();
+      draw();
+    }
+
+    function handleTap(event) {
+      const point = pointFromEvent(event);
+      if (state.mode === "calibrate") {
+        if (typeof onAim === "function") onAim(point.x, point.y);
+        return;
+      }
+      if (state.mode === "rank") {
+        const {centerX, centerY, unit} = viewGeometry();
+        const x = centerX + point.x * unit;
+        const y = centerY - point.y * unit;
+        const marks = rankMarkers();
+        // Give the numbered controls first choice; nearby aim points can be almost identical.
+        const nearest = nearestMarker(marks, x, y, "x", "y", 17)
+          ?? nearestMarker(marks, x, y, "tx", "ty", 11);
+        if (nearest) onAim(nearest.item.x, nearest.item.y, nearest.index);
+        return;
+      }
+      if (Math.hypot(point.x, point.y) > BOARD_RADIUS) return;
+      if (typeof onAim === "function") onAim(point.x, point.y);
+    }
+
+    function nearestMarker(marks, x, y, xKey, yKey, distance) {
+      let nearest;
+      for (const mark of marks) {
+        const d = Math.hypot(x - mark[xKey], y - mark[yKey]);
+        if (d < distance) { nearest = mark; distance = d; }
+      }
+      return nearest;
+    }
+
+    function pointerUp(event) {
+      const pointer = pointers.get(event.pointerId);
+      if (!pointer) return;
+      // A short, fast swipe may deliver its final displacement only on release.
+      pointerMove(event);
+      pointers.delete(event.pointerId);
+      const suppress = pointer.dragged || pointer.suppressed || multiplePointers;
+      if (pointers.size === 0) multiplePointers = false;
+      if (!suppress) handleTap(event);
+    }
+
+    function pointerCancel(event) {
+      if (!pointers.delete(event.pointerId)) return;
+      for (const pointer of pointers.values()) pointer.suppressed = true;
+      if (pointers.size === 0) multiplePointers = false;
+    }
+
+    function keyDown(event) {
+      if (state.mode === "calibrate") {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+          event.preventDefault();
+          const current = state.aim || {x: 0, y: 0};
+          const increment = event.shiftKey ? 5 : 1;
+          const next = {x: current.x, y: current.y};
+          if (event.key === "ArrowUp") next.y += increment;
+          if (event.key === "ArrowDown") next.y -= increment;
+          if (event.key === "ArrowLeft") next.x -= increment;
+          if (event.key === "ArrowRight") next.x += increment;
+          const view = viewGeometry();
+          const minX = -view.centerX / view.unit;
+          const maxX = (width - view.centerX) / view.unit;
+          const minY = (view.centerY - height) / view.unit;
+          const maxY = view.centerY / view.unit;
+          next.x = Math.max(minX, Math.min(maxX, next.x));
+          next.y = Math.max(minY, Math.min(maxY, next.y));
+          if (typeof onAim === "function") onAim(next.x, next.y, {type: "cursor"});
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (!event.repeat && typeof onAim === "function") {
+            const aim = state.aim || {x: 0, y: 0};
+            onAim(aim.x, aim.y, {type: "record"});
+          }
+        }
+        return;
+      }
+      if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      if (state.mode === "rank") {
+        const n = state.rankings.length;
+        if (n) {
+          const delta = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+          const i = (state.selected + n + delta) % n;
+          onAim(state.rankings[i].x, state.rankings[i].y, i);
+        }
+        return;
+      }
+      const current = state.aim || { x: 0, y: 0 };
+      const increment = event.shiftKey ? 5 : 1;
+      const next = { x: current.x, y: current.y };
+      if (event.key === "ArrowUp") next.y += increment;
+      if (event.key === "ArrowDown") next.y -= increment;
+      if (event.key === "ArrowLeft") next.x -= increment;
+      if (event.key === "ArrowRight") next.x += increment;
+      const distance = Math.hypot(next.x, next.y);
+      if (distance > BOARD_RADIUS) {
+        next.x *= BOARD_RADIUS / distance;
+        next.y *= BOARD_RADIUS / distance;
+      }
+      if (typeof onAim === "function") onAim(next.x, next.y);
+    }
+
+    canvas.addEventListener("pointerdown", pointerDown);
+    canvas.addEventListener("pointermove", pointerMove);
+    canvas.addEventListener("pointerup", pointerUp);
+    canvas.addEventListener("pointercancel", pointerCancel);
+    canvas.addEventListener("lostpointercapture", pointerCancel);
+    canvas.addEventListener("keydown", keyDown);
+    resize();
+    const observer = new ResizeObserver(() => {
+      resize();
+      draw();
+    });
+    observer.observe(canvas);
+    function handleWindowResize() {
+      resize();
+      draw();
+    }
+    window.addEventListener("resize", handleWindowResize);
+
+    return {
+      draw,
+      setZoom(enabled) {
+        const nextEnabled = Boolean(enabled);
+        if (nextEnabled === zoomEnabled) return;
+        resize();
+        zoomEnabled = nextEnabled;
+        canvas.classList?.toggle("zoomed", zoomEnabled);
+        canvas.style.touchAction = zoomEnabled ? "none" : "manipulation";
+        if (zoomEnabled) {
+          focusCamera(state.mode === "calibrate" ? {x: 0, y: 0} : state.aim);
+        } else {
+          cameraX = 0;
+          cameraY = 0;
+        }
+        draw();
+      },
+      destroy() {
+        observer.disconnect();
+        window.removeEventListener("resize", handleWindowResize);
+        canvas.removeEventListener("pointerdown", pointerDown);
+        canvas.removeEventListener("pointermove", pointerMove);
+        canvas.removeEventListener("pointerup", pointerUp);
+        canvas.removeEventListener("pointercancel", pointerCancel);
+        canvas.removeEventListener("lostpointercapture", pointerCancel);
+        canvas.removeEventListener("keydown", keyDown);
+      },
+    };
+  }
+
+  globalThis.DartsBoard = { mount };
+})();
+
+</script>
+<script id="recording-source">
+// SPDX-License-Identifier: MPL-2.0
+// One local recording of impacts made while aiming at the bull.
+globalThis.DartsRecording = (() => {
+  const key = 'darts.bull-recording.v1';
+  const names = {circular: 'Circular Gaussian', elliptical: 'Rotated elliptical Gaussian', skew: 'Downward-tailed'};
+  const byId = id => document.getElementById(id);
+  const mm = n => Number(n.toFixed(2)).toLocaleString();
+  const offsetText = (x, y) => [mm(Math.abs(x)) + ' mm ' + (x < 0 ? 'left' : 'right'),
+    mm(Math.abs(y)) + ' mm ' + (y < 0 ? 'down' : 'up')].join(', ');
+
+  function decode(raw) {
+    if (raw === null) return [];
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data) || !data.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y))) {
+      throw new Error('Unrecognized recording');
+    }
+    return data;
+  }
+
+  function mount(onChange, onUse) {
+    let points = [];
+    let fit = null;
+    let model = null;
+    let saved = true;
+    let lastStored = null;
+    try {
+      lastStored = localStorage.getItem(key);
+      points = decode(lastStored);
+    } catch { saved = false; }
+
+    function update() {
+      fit = DartsFit.fit(points);
+      model = fit ? DartsModel.make(fit.config) : null;
+      const count = points.length;
+      byId('cal-count').textContent = count.toLocaleString();
+      byId('cal-undo').disabled = byId('cal-reset').disabled = count === 0;
+      byId('cal-simulate').disabled = byId('cal-rank').disabled = !fit;
+      byId('cal-density').disabled = !fit;
+      byId('cal-fit').hidden = !fit;
+      if (count < 10) {
+        const remaining = 10 - count;
+        byId('cal-status').textContent = remaining + ' more ' + (remaining === 1 ? 'dart' : 'darts') + ' for the first estimate.';
+      } else {
+        byId('cal-status').textContent = fit ? (count === 10 ? 'First estimate ready.' : 'Estimate up to date.')
+          : 'Record landings at different positions to estimate your spread.';
+      }
+      const progress = count.toLocaleString() + (count === 1 ? ' dart recorded' : ' darts recorded');
+      const estimate = fit
+        ? names[fit.config.kind] + ' · 50% radius ' + mm(fit.config.radius) + ' mm'
+        : byId('cal-status').textContent;
+      byId('mobile-record-summary').textContent = progress + ' · ' + estimate;
+      if (fit) {
+        const c = fit.config;
+        byId('cal-model').textContent = names[c.kind];
+        byId('cal-radius').textContent = mm(c.radius) + ' mm';
+        byId('cal-offset').textContent = offsetText(c.biasX, c.biasY);
+        byId('cal-axes').textContent = [mm(model.sx), mm(model.sy)].join(' × ') + ' mm' +
+          (c.kind === 'elliptical' ? ' at ' + mm(c.angle) + '°' : '');
+        byId('cal-fit-summary').textContent = 'The fit compares circular, elliptical and downward-tailed patterns. ' +
+          'Both other modes use this spread and offset at your chosen aim point.' +
+          (fit.floorApplied ? ' The fit uses a minimum spread on a tightly grouped axis.' : '');
+      }
+      byId('cal-storage').textContent = saved ? 'Recorded darts are saved in this browser.'
+        : 'Browser storage is unavailable. Your current recording is held in this tab.';
+    }
+
+    function edit(transform) {
+      // Pick up intervening entries before modifying the shared recording.
+      if (saved) {
+        try {
+          const current = localStorage.getItem(key);
+          if (current !== lastStored) points = decode(current);
+        } catch { saved = false; }
+      }
+      points = transform(points);
+      if (saved) {
+        try {
+          const raw = JSON.stringify(points);
+          localStorage.setItem(key, raw);
+          lastStored = raw;
+        } catch { saved = false; }
+      }
+      update();
+      onChange();
+    }
+
+    function add(x, y) {
+      if (Number.isFinite(x) && Number.isFinite(y)) edit(list => [...list, {x, y}]);
+    }
+
+    byId('cal-undo').onclick = () => edit(list => list.slice(0, -1));
+    byId('cal-reset').onclick = () => {
+      if (confirm('Clear all recorded darts and the measured throw profile?')) edit(() => []);
+    };
+    byId('cal-simulate').onclick = () => { if (fit) onUse('aim'); };
+    byId('cal-rank').onclick = () => { if (fit) onUse('rank'); };
+    byId('cal-entry').onsubmit = event => {
+      event.preventDefault();
+      const x = byId('cal-x'), y = byId('cal-y');
+      add(x.valueAsNumber, y.valueAsNumber);
+      event.target.reset();
+      x.focus();
+    };
+    window.addEventListener('storage', event => {
+      if (!saved || (event.key !== key && event.key !== null)) return;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw === lastStored) return;
+        points = decode(raw);
+        lastStored = raw;
+      } catch { return; }
+      update();
+      onChange();
+    });
+    update();
+    return {add, get points() { return points; }, get model() { return model; }, get fit() { return fit; },
+      summary() {
+        if (!fit) return '';
+        const c = fit.config;
+        return names[c.kind] + ' from ' + points.length.toLocaleString() + ' darts · 50% radius ' +
+          mm(c.radius) + ' mm · average offset ' + offsetText(c.biasX, c.biasY) + '.';
+      }};
+  }
+  return {mount};
+})();
+
+</script>
+<script id="app-source">
+// SPDX-License-Identifier: MPL-2.0
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const physics = globalThis.DartsModel;
+  const presets = JSON.parse($('preset-data').textContent);
+  const presetShape = {
+    circular: {ratio: 1, angle: 0, skew: 0},
+    elliptical: {ratio: 2, angle: 0, skew: 0},
+    skew: {ratio: 2, angle: 0, skew: 4}
+  };
+  let config = {kind: 'circular', radius: 20, ...presetShape.circular, anchor: 'mean'};
+  let model = physics.make(config);
+  let usePlayer = false;
+  let mode = 'aim';
+  let manualAim = {x: 0, y: (physics.radii.ti + physics.radii.to) / 2};
+  let recordingCursor = {x: 0, y: 0};
+  let aim = manualAim;
+  let rankings = [];
+  let selected = -1;
+  let worker = null;
+  let workerUrl = null;
+  let finiteCount = 100;
+  let sample = null;
+  let haltonStart = 1;
+  let expected = 0;
+  let pendingFrame = 0;
+
+  const page = document.documentElement;
+  const phoneSize = window.matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse)');
+  const layoutKey = 'darts.layout.v1';
+  const workspace = document.querySelector('.workspace');
+  const panelScroll = {board: 0, settings: 0};
+  let preferredLayout = null;
+  try {
+    const saved = localStorage.getItem(layoutKey);
+    if (saved === 'mobile' || saved === 'desktop') preferredLayout = saved;
+  } catch { /* The switch also works for the lifetime of this tab. */ }
+
+  function showPanel(panel, restoreScroll = false) {
+    if (restoreScroll) panelScroll[page.dataset.panel] = workspace.scrollTop;
+    page.dataset.panel = panel;
+    const inSettings = panel === 'settings';
+    $('mobile-panel-label').textContent = inSettings ? 'Back to board' : 'Settings';
+    $('mobile-panel-switch').setAttribute('aria-expanded', String(inSettings));
+    if (page.dataset.layout === 'mobile') workspace.scrollTop = restoreScroll ? panelScroll[panel] : 0;
+  }
+
+  function updateLayout() {
+    const layout = preferredLayout ?? (phoneSize.matches ? 'mobile' : 'desktop');
+    page.dataset.layout = layout;
+    const action = layout === 'mobile' ? 'Switch to desktop layout' : 'Switch to mobile layout';
+    $('layout-switch').setAttribute('aria-label', action);
+    $('layout-switch').title = action;
+    showPanel('board');
+  }
+
+  $('layout-switch').onclick = () => {
+    const next = page.dataset.layout === 'mobile' ? 'desktop' : 'mobile';
+    const automatic = phoneSize.matches ? 'mobile' : 'desktop';
+    preferredLayout = next === automatic ? null : next;
+    try {
+      if (preferredLayout) localStorage.setItem(layoutKey, preferredLayout);
+      else localStorage.removeItem(layoutKey);
+    } catch { /* Keep the choice in memory when storage is unavailable. */ }
+    updateLayout();
+  };
+  phoneSize.addEventListener('change', () => { if (!preferredLayout) updateLayout(); });
+  $('mobile-panel-switch').onclick = () => {
+    const openingSettings = page.dataset.panel === 'board';
+    showPanel(openingSettings ? 'settings' : 'board', true);
+    $(openingSettings ? 'settings-column' : 'board').focus({preventScroll: true});
+  };
+  updateLayout();
+
+  const previewSize = 512;
+  const format = (number, places = 3) => Number(number.toFixed(places)).toString();
+  const signed = value => (value > 0 ? '+' : '') + format(value, 1);
+  const inRange = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
+  const label = value => ({IB: 'Inner bull', OB: 'Outer bull', Miss: 'Miss'})[value] || value;
+
+  function presetKey() {
+    if (usePlayer) return null;
+    const shape = presetShape[config.kind];
+    if (config.ratio !== shape.ratio || config.angle !== shape.angle || config.skew !== shape.skew) return null;
+    const key = [config.kind, config.kind === 'skew' ? config.anchor : 'mean', config.radius].join(':');
+    return Object.hasOwn(presets, key) ? key : null;
+  }
+
+  function updateInputs() {
+    $('player-option').disabled = !recording.fit;
+    $('model-kind').value = usePlayer ? 'player' : config.kind;
+    $('manual-spread').hidden = usePlayer;
+    $('player-note').hidden = !usePlayer;
+    if (usePlayer) {
+      $('player-note').textContent = recording.summary();
+      return;
+    }
+    $('radius').value = format(config.radius, 5);
+    $('radius-slider').value = Math.round(Math.log10(config.radius) * 1000 / 3);
+    $('radius-slider').setAttribute('aria-valuetext', format(config.radius) + ' millimetres');
+    const hasStop = [...$('radius-stops').options].some(opt => opt.value === String(config.radius));
+    $('radius-stops').value = hasStop ? String(config.radius) : '';
+    $('ratio').value = format(config.ratio, 5);
+    $('angle').value = format(config.angle);
+    $('sx').value = format(model.sx, 5);
+    $('sy').value = format(model.sy, 5);
+    $('skew').value = format(config.skew);
+    $('anchor').value = config.anchor;
+    $('sigma-note').hidden = config.kind !== 'circular';
+    $('sigma-note').textContent = 'Gaussian σ = ' + format(model.sx, 2) + ' mm on each axis.';
+    $('shape-controls').hidden = config.kind === 'circular';
+    const shapePanel = $('shape-controls').closest('details');
+    shapePanel.hidden = config.kind === 'circular';
+    $('axes-controls').hidden = config.kind !== 'elliptical';
+    $('skew-controls').hidden = config.kind !== 'skew';
+    $('anchor-controls').hidden = config.kind !== 'skew';
+  }
+
+  function halton(index, base) {
+    let value = 0;
+    let weight = 1 / base;
+    while (index > 0) {
+      value += (index % base) * weight;
+      index = Math.floor(index / base);
+      weight /= base;
+    }
+    return value;
+  }
+
+  function throwSample(count) {
+    const points = [];
+    let total = 0;
+    let misses = 0;
+    const random = $('sampler').value === 'random';
+    const bits = random ? new Uint32Array(2 * Math.min(count, 8192)) : null;
+    for (let i = 0; i < count; i++) {
+      let u, v;
+      if (random) {
+        const offset = (2 * i) % bits.length;
+        if (offset === 0) crypto.getRandomValues(bits);
+        u = (bits[offset] + 0.5) / 4294967296;
+        v = (bits[offset + 1] + 0.5) / 4294967296;
+      } else {
+        u = halton(haltonStart + i, 2);
+        v = halton(haltonStart + i, 3);
+      }
+      const error = physics.sample(model, u, v);
+      const point = {x: aim.x + error.x, y: aim.y + error.y};
+      const score = physics.board(point.x, point.y).score;
+      points.push(point);
+      total += score;
+      if (score === 0) misses++;
+    }
+    return {points, total, misses};
+  }
+
+  function render() {
+    if (mode === 'calibrate') {
+      boardView.draw({mode, aim: recordingCursor, model: recording.model, density: $('cal-density').checked,
+        hits: true, points: recording.points, rankings: [], selected: -1});
+      return;
+    }
+    if (!sample && (finiteCount !== null || $('hits').checked)) {
+      sample = throwSample(finiteCount ?? previewSize);
+    }
+    const field = physics.board(aim.x, aim.y);
+    $('aim-label').textContent = label(field.label);
+    $('coord-value').textContent = 'x ' + signed(aim.x) + ' · y ' + signed(aim.y) + ' mm';
+    $('score-value').textContent = (finiteCount === null ? expected : sample.total / finiteCount).toFixed(2);
+    $('score-caption').textContent = finiteCount === null ? 'Expected points per dart' : 'Simulated points per dart';
+    $('expected-value').textContent = expected.toFixed(2);
+    $('expected-label').hidden = finiteCount === null;
+    $('expected-value').hidden = finiteCount === null;
+    const details = [];
+    if (finiteCount !== null) details.push(finiteCount.toLocaleString() + (finiteCount === 1 ? ' throw' : ' throws'));
+    else if ($('hits').checked) details.push('Sample preview · ' + previewSize + ' throws');
+    else details.push('Infinite throws · integrated score');
+    if (sample && (finiteCount !== null || $('hits').checked)) {
+      details.push(sample.misses.toLocaleString() + (sample.misses === 1 ? ' miss' : ' misses'));
+    }
+    $('sample-info').textContent = details.join(' · ');
+    $('reroll').disabled = finiteCount === null && !$('hits').checked;
+    $('sampler').disabled = $('reroll').disabled;
+    boardView.draw({model, aim, mode, rankings, selected, density: $('density').checked,
+      hits: $('hits').checked, points: sample?.points ?? []});
+  }
+
+  function recalculate() {
+    sample = null;
+    cancelAnimationFrame(pendingFrame);
+    if (mode === 'calibrate') { render(); return; }
+    pendingFrame = requestAnimationFrame(() => {
+      expected = physics.expected(model, aim.x, aim.y);
+      render();
+      pendingFrame = 0;
+    });
+  }
+
+  function showResult(index) {
+    const result = rankings[index];
+    if (!result) return;
+    selected = index;
+    aim = {x: result.x, y: result.y};
+    [...$('rank-list').children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+    recalculate();
+  }
+
+  function displayRankings(results, message) {
+    rankings = results;
+    selected = -1;
+    $('rank-list').replaceChildren();
+    results.forEach((result, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rank-result';
+      button.setAttribute('aria-pressed', 'false');
+      const number = document.createElement('span');
+      number.className = 'rank-number';
+      number.textContent = String(index + 1);
+      const target = document.createElement('strong');
+      target.textContent = label(result.label);
+      const score = document.createElement('span');
+      score.className = 'rank-score';
+      score.textContent = result.expected.toFixed(2) + ' pts';
+      button.append(number, target, score);
+      button.addEventListener('click', () => {
+        showResult(index);
+        if (page.dataset.layout === 'mobile') {
+          showPanel('board');
+          $('board').focus({preventScroll: true});
+        }
+      });
+      $('rank-list').append(button);
+    });
+    const rounded = results.map(row => row.expected.toFixed(2));
+    const tiedAtDisplayPrecision = new Set(rounded).size < rounded.length;
+    $('rank-status').textContent = message + (tiedAtDisplayPrecision
+      ? ' Some targets tie to two decimal places.' : '');
+    if (mode === 'rank') {
+      $('board-hint').textContent = results.length
+        ? 'Select a ranked target to inspect its throws.'
+        : 'The marker shows your last aim point until a target is found.';
+    }
+    if (results.length) showResult(0);
+  }
+
+  function stopSearch() {
+    if (worker) worker.terminate();
+    worker = null;
+    if (workerUrl) URL.revokeObjectURL(workerUrl);
+    workerUrl = null;
+  }
+
+  function refreshRanking() {
+    stopSearch();
+    const key = mode === 'rank' ? presetKey() : null;
+    $('search').disabled = Boolean(key);
+    if (key) displayRankings(presets[key], 'Precomputed for this spread.');
+    else displayRankings([], 'Choose Find best targets to rank this spread.');
+  }
+
+  function runSearch() {
+    stopSearch();
+    $('search').disabled = true;
+    displayRankings([], 'Searching the board…');
+    render();
+    function finish(message) {
+      stopSearch();
+      $('search').disabled = false;
+      $('rank-status').textContent = message;
+    }
+    try {
+      const source = [$('model-source').textContent, $('rank-source').textContent,
+        'self.onmessage = event => self.postMessage(DartsRank.search(event.data));'].join('\n');
+      workerUrl = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
+      const active = new Worker(workerUrl);
+      worker = active;
+      active.onmessage = event => {
+        if (worker !== active) return;
+        finish('');
+        displayRankings(event.data, 'Calculated for this spread.');
+      };
+      active.onerror = event => {
+        if (worker === active) finish('Search failed. ' + (event.message || 'Please try again.'));
+      };
+      active.postMessage(usePlayer ? recording.fit.config : config);
+    } catch (error) {
+      finish('Search unavailable. ' + error.message);
+    }
+  }
+
+  function changeConfig(patch) {
+    usePlayer = false;
+    config = {...config, ...patch};
+    model = physics.make(config);
+    updateInputs();
+    refreshRanking();
+    recalculate();
+  }
+
+  function setMode(next) {
+    if (next === 'aim') aim = manualAim;
+    mode = next;
+    panelScroll.settings = 0;
+    panelScroll.board = 0;
+    $('mobile-mode').value = next;
+    $('mobile-record-summary').hidden = next !== 'calibrate';
+    for (const id of ['aim', 'rank', 'calibrate']) {
+      $('mode-' + id).setAttribute('aria-pressed', String(next === id));
+    }
+    const calibrating = mode === 'calibrate';
+    $('board').setAttribute('aria-label', calibrating
+      ? 'Record a dart landing. Click, or move the cursor with the arrow keys and press Enter to record.'
+      : mode === 'rank' ? 'Ranked aim points. Use the arrow keys to select a result.'
+        : 'Choose an aim point. Click the board or use the arrow keys to move.');
+    $('rank-panel').hidden = next !== 'rank';
+    $('calibration-panel').hidden = !calibrating;
+    for (const selector of ['.settings-panel', '.result-card', '.overlay-controls']) {
+      document.querySelector(selector).hidden = calibrating;
+    }
+    $('board-hint').textContent = next === 'aim'
+      ? 'Select a spot on the board to aim there.'
+      : calibrating ? 'Aim at the bull. Mark each dart where it landed.'
+        : 'Select a ranked target to inspect its throws.';
+    refreshRanking();
+    recalculate();
+  }
+
+  const boardView = DartsBoard.mount($('board'), (x, y, action) => {
+    if (mode === 'calibrate') {
+      if (action?.type === 'cursor') {
+        recordingCursor = {x, y};
+        render();
+      } else {
+        if (!action) recordingCursor = {x: 0, y: 0};
+        recording.add(x, y);
+      }
+    } else if (mode === 'rank') {
+      if (Number.isInteger(action)) showResult(action);
+    } else {
+      manualAim = {x, y};
+      aim = manualAim;
+      recalculate();
+    }
+  });
+  $('board-zoom').onclick = () => {
+    const button = $('board-zoom');
+    const enabled = button.getAttribute('aria-pressed') !== 'true';
+    boardView.setZoom(enabled);
+    button.setAttribute('aria-pressed', String(enabled));
+    $('zoom-hint').hidden = !enabled;
+    button.title = enabled ? 'Show the full board' : 'Zoom in four times';
+  };
+  function applyRecording(next) {
+    if (!recording.fit) return;
+    usePlayer = true;
+    model = recording.model;
+    updateInputs();
+    setMode(next);
+  }
+  const recording = DartsRecording.mount(() => {
+    const previouslyMeasured = usePlayer;
+    if (usePlayer) {
+      usePlayer = Boolean(recording.fit);
+      model = recording.model ?? physics.make(config);
+    }
+    updateInputs();
+    if (previouslyMeasured && mode !== 'calibrate') refreshRanking();
+    if (mode === 'calibrate' || previouslyMeasured) recalculate();
+  }, next => {
+    applyRecording(next);
+    if (page.dataset.layout === 'mobile') {
+      showPanel('board');
+      $('board').focus({preventScroll: true});
+    }
+    if (next === 'rank') runSearch();
+  });
+  $('mobile-mode').onchange = e => {
+    showPanel('board');
+    setMode(e.target.value);
+  };
+  $('cal-density').onchange = render;
+  $('mode-aim').onclick = () => setMode('aim');
+  $('mode-rank').onclick = () => setMode('rank');
+  $('mode-calibrate').onclick = () => setMode('calibrate');
+  $('search').onclick = runSearch;
+  $('model-kind').onchange = e => {
+    const kind = e.target.value;
+    if (kind === 'player') { applyRecording(mode); return; }
+    changeConfig({kind, ...presetShape[kind], anchor: 'mean'});
+  };
+  $('radius-stops').onchange = e => {
+    if (e.target.value) changeConfig({radius: Number(e.target.value)});
+  };
+  $('radius-slider').oninput = e => {
+    const radius = 10 ** (Number(e.target.value) * 3 / 1000);
+    changeConfig({radius: Number(radius.toPrecision(3))});
+  };
+  for (const id of ['radius', 'angle', 'ratio', 'skew']) {
+    $(id).onchange = () => {
+      const field = $(id);
+      if (field.value === '' || !field.reportValidity()) { updateInputs(); return; }
+      changeConfig({[id]: Number(field.value)});
+    };
+  }
+  for (const id of ['sx', 'sy']) {
+    $(id).onchange = () => {
+      const field = $(id);
+      if (field.value === '' || !field.reportValidity()) { updateInputs(); return; }
+      const sx = id === 'sx' ? Number(field.value) : model.sx;
+      const sy = id === 'sy' ? Number(field.value) : model.sy;
+      const ratio = sy / sx;
+      const radius = physics.radiusFromAxes(sx, sy);
+      if (!inRange(ratio, 0.15, 6) || !inRange(radius, 1, 1000)) {
+        field.setCustomValidity('Choose axes with a Y/X ratio of 0.15–6 and a 50% radius of 1–1,000 mm.');
+        field.reportValidity();
+        field.setCustomValidity('');
+        updateInputs();
+        return;
+      }
+      changeConfig({ratio, radius});
+    };
+  }
+  $('anchor').onchange = e => changeConfig({anchor: e.target.value});
+  function updateCount() {
+    const choice = $('count').value;
+    $('custom-count-wrap').hidden = choice !== 'custom';
+    if (choice === 'custom') {
+      const field = $('custom-count');
+      if (!field.value || !field.reportValidity()) return;
+      finiteCount = Number(field.value);
+    } else {
+      finiteCount = choice === 'infinity' ? null : Number(choice);
+    }
+    haltonStart = 1;
+    sample = null;
+    render();
+  }
+  $('count').onchange = updateCount;
+  $('custom-count').onchange = updateCount;
+  $('sampler').onchange = () => { haltonStart = 1; sample = null; render(); };
+  $('reroll').onclick = () => {
+    haltonStart += finiteCount ?? previewSize;
+    sample = null;
+    render();
+  };
+  $('density').onchange = render;
+  $('hits').onchange = render;
+  window.addEventListener('pagehide', stopSearch);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && mode === 'rank' && rankings.length === 0) {
+      refreshRanking();
+      recalculate();
+    }
+  });
+  updateInputs();
+  setMode('aim');
+  updateCount();
+})();
+
+</script>
+</body>
+</html>

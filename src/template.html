@@ -1,0 +1,253 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f3ed">
+  <title>Darts Aim Optimizer</title>
+  <meta name="description" content="Find the five best places to aim on a dartboard for your throw pattern. Simulate scores or measure your spread from real throws.">
+  <link rel="license" href="https://www.mozilla.org/MPL/2.0/">
+<!--STYLE-->
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <h1>Darts Aim Optimizer</h1>
+      <div class="mode-bar" role="group" aria-label="Choose simulator mode">
+          <button class="mode-button" id="mode-aim" type="button" aria-pressed="true">
+            Choose aim point
+          </button>
+          <button class="mode-button" id="mode-rank" type="button" aria-pressed="false">
+            Find best targets
+          </button>
+          <button class="mode-button" id="mode-calibrate" type="button" aria-pressed="false">
+            Aim determination
+          </button>
+      </div>
+      <button id="layout-switch" class="layout-switch" type="button" aria-label="Switch to mobile layout" title="Switch to mobile layout"><span class="device-icon" aria-hidden="true"></span></button>
+    </header>
+    <div class="mobile-mode-select">
+      <label class="visually-hidden" for="mobile-mode">Simulator mode</label>
+      <select id="mobile-mode" aria-label="Simulator mode">
+        <option value="aim">Choose aim point</option>
+        <option value="rank">Find best targets</option>
+        <option value="calibrate">Aim determination</option>
+      </select>
+    </div>
+    <div class="workspace">
+      <section class="board-column" aria-label="Dartboard and score">
+        <section class="board-card" aria-label="Interactive dartboard">
+          <div class="board-heading">
+            <div>
+              <p id="board-hint" class="board-hint">Click the board to choose where to aim.</p>
+              <span id="zoom-hint" class="zoom-hint" hidden>Hold and drag to pan.</span>
+            </div>
+            <button id="board-zoom" class="board-zoom" type="button" aria-pressed="false" aria-label="4× board zoom" title="Zoom board 4×"><span>4× zoom</span></button>
+          </div>
+          <div class="board-stage">
+            <canvas id="board" aria-label="Interactive dartboard. Click a point to set the aim location." role="img" tabindex="0">
+              Interactive dartboard. Use the controls below if canvas is unavailable.
+            </canvas>
+          </div>
+          <div class="overlay-controls" aria-label="Board overlays">
+            <label class="switch-row" for="density">
+              <input id="density" type="checkbox" checked>
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-copy"><strong>Hit density</strong></span>
+            </label>
+            <span class="overlay-divider" aria-hidden="true"></span>
+            <label class="switch-row" for="hits">
+              <input id="hits" type="checkbox">
+              <span class="switch" aria-hidden="true"></span>
+              <span class="switch-copy"><strong>Individual hits</strong></span>
+            </label>
+          </div>
+        </section>
+
+
+        <section class="result-card" aria-label="Score result" aria-live="polite">
+          <div class="result-main">
+            <div class="score-line"><output id="score-value" class="score-value">—</output><span class="score-unit">pts</span></div>
+            <p id="score-caption" class="score-caption">Choose an aim point to calculate your average.</p>
+          </div>
+          <div class="result-divider" aria-hidden="true"></div>
+          <div class="result-detail">
+            <span id="expected-label" class="metric-label">Expected points per dart</span>
+            <output id="expected-value" class="expected-value">—</output>
+            <span id="sample-info" class="sample-info">Waiting for a throw setting</span>
+          </div>
+          <div class="result-coordinate">
+            <span class="metric-label">Aim point</span><strong id="aim-label">—</strong>
+            <span id="coord-value" class="coordinate-value">Click anywhere on the board</span>
+          </div>
+        </section>
+        <p id="mobile-record-summary" class="mobile-record-summary" aria-live="polite" hidden>0 darts recorded</p>
+      </section>
+
+      <aside id="settings-column" class="controls-column" aria-label="Throw settings and target rankings" tabindex="-1">
+        <section id="calibration-panel" class="panel calibration-panel" aria-labelledby="calibration-title" hidden>
+          <div class="panel-heading"><h2 id="calibration-title">Measure your throw</h2></div>
+          <p class="calibration-instructions">Aim every dart at the inner bull and mark each landing once. Keep recording after the first ten to refine your profile.</p>
+          <div class="calibration-progress" aria-live="polite">
+            <div class="calibration-count"><output id="cal-count">0</output><span>darts recorded</span></div>
+            <p id="cal-status" class="cal-status"></p>
+          </div>
+          <div class="calibration-actions">
+            <button id="cal-undo" type="button" class="secondary-button">Undo last hit</button>
+            <button id="cal-reset" type="button" class="secondary-button">Clear all hits</button>
+          </div>
+          <div id="cal-fit" class="calibration-fit" hidden>
+            <div class="panel-heading"><h3>Fitted throw profile</h3></div>
+            <dl class="fit-grid">
+              <div><dt>Model</dt><dd id="cal-model">—</dd></div>
+              <div><dt>50% radius</dt><dd id="cal-radius">—</dd></div>
+              <div><dt>Average landing offset</dt><dd id="cal-offset">—</dd></div>
+              <div><dt>Axis standard deviations</dt><dd id="cal-axes">—</dd></div>
+            </dl>
+            <p id="cal-fit-summary" class="cal-fit-summary"></p>
+          </div>
+          <label class="switch-row calibration-density" for="cal-density">
+            <input id="cal-density" type="checkbox" disabled>
+            <span class="switch" aria-hidden="true"></span>
+            <span class="switch-copy"><strong>Show fitted hit density</strong></span>
+          </label>
+          <div class="calibration-actions apply-recording">
+            <button id="cal-simulate" type="button" class="secondary-button">Simulate my throw</button>
+            <button id="cal-rank" type="button" class="secondary-button">Find best targets</button>
+          </div>
+          <details class="advanced-settings"><summary>Enter a landing by coordinates</summary>
+            <form id="cal-entry" class="coordinate-entry">
+              <p>Include off-screen misses here. Measure from the bull in millimetres, with positive X to the right and positive Y up.</p>
+              <div class="coordinate-inputs">
+                <div class="field-group"><label for="cal-x">X position (mm)</label><input id="cal-x" name="x" type="number" step="any" required inputmode="decimal"></div>
+                <div class="field-group"><label for="cal-y">Y position (mm)</label><input id="cal-y" name="y" type="number" step="any" required inputmode="decimal"></div>
+                <button type="submit" id="cal-record" class="secondary-button">Record hit</button>
+              </div>
+            </form>
+          </details>
+          <p class="field-help" id="cal-storage"></p>
+        </section>
+        <section class="panel settings-panel" aria-labelledby="settings-title">
+          <div class="panel-heading">
+            <h2 id="settings-title">Spread &amp; simulation</h2>
+          </div>
+
+          <div class="field-group">
+            <label for="model-kind">Spread model</label>
+            <select id="model-kind">
+              <option id="player-option" value="player" disabled>My measured throw</option>
+              <option value="circular">Circular Gaussian</option>
+              <option value="elliptical">Elongated Gaussian</option>
+              <option value="skew">Downward-tailed</option>
+            </select>
+          </div>
+
+          <p id="player-note" class="player-note" hidden>Your measured throw profile is active.</p>
+          <div id="manual-spread">
+          <div class="field-group spread-group">
+            <div class="label-line"><label for="radius">50% radius</label></div>
+            <div class="radius-input-row">
+              <input id="radius" type="number" min="1" max="1000" step="any" value="20" inputmode="decimal" aria-describedby="radius-help">
+              <span class="input-unit">mm</span>
+            </div>
+            <input id="radius-slider" class="range-input" type="range" min="0" max="1000" value="0" aria-label="50 percent radius in millimetres">
+            <div class="range-ends"><span>1 mm</span><span>1,000 mm</span></div>
+            <label class="preset-label" for="radius-stops">Precomputed radii</label>
+            <select id="radius-stops" class="preset-select" aria-label="Choose a common 50 percent radius">
+              <option value="">Common spread sizes</option>
+              <option value="2">2 mm</option><option value="5">5 mm</option><option value="10">10 mm</option>
+              <option value="15">15 mm</option><option value="20">20 mm</option><option value="30">30 mm</option>
+              <option value="40">40 mm</option><option value="60">60 mm</option><option value="80">80 mm</option>
+              <option value="120">120 mm</option><option value="200">200 mm</option><option value="400">400 mm</option>
+              <option value="800">800 mm</option>
+            </select>
+            <small id="radius-help" class="field-help">Half the throws land within this distance of their average position.</small>
+            <small id="sigma-note" class="field-help"></small>
+          </div>
+
+          <details class="advanced-settings">
+            <summary>Shape and direction</summary>
+            <div class="advanced-content">
+              <div id="shape-controls" class="field-group shape-control" hidden>
+                <label for="ratio">Axis ratio (Y / X)</label>
+                <div class="input-with-unit"><input id="ratio" type="number" min="0.15" max="6" step="any" value="2"><span class="input-unit">:1</span></div>
+                <small class="field-help">Axis directions are measured before rotation.</small>
+              </div>
+              <div id="axes-controls" class="axes-grid" hidden>
+                <div class="field-group"><label for="sx">X standard deviation</label><div class="input-with-unit"><input id="sx" type="number" min="0.1" max="3000" step="any" value="10"><span class="input-unit">mm</span></div></div>
+                <div class="field-group"><label for="sy">Y standard deviation</label><div class="input-with-unit"><input id="sy" type="number" min="0.1" max="3000" step="any" value="20"><span class="input-unit">mm</span></div></div>
+              </div>
+              <div class="field-group">
+                <label for="angle">Rotation (counterclockwise)</label>
+                <div class="input-with-unit"><input id="angle" type="number" min="-180" max="180" step="any" value="0"><span class="input-unit">degrees</span></div>
+              </div>
+              <div id="skew-controls" class="field-group" hidden>
+                <label for="skew">Downward tail strength</label>
+                <input id="skew" type="number" min="0" max="8" step="any" value="4">
+              </div>
+              <div id="anchor-controls" class="field-group" hidden>
+                <label for="anchor">Point the click marks</label>
+                <select id="anchor"><option value="mean">Average landing position</option><option value="mode">Most likely landing position</option></select>
+                <small class="field-help">For a downward tail, these points differ.</small>
+              </div>
+            </div>
+          </details>
+          </div>
+
+          <div class="section-rule"></div>
+          <div class="field-group">
+            <label for="count">Number of throws</label>
+            <select id="count">
+            <option value="infinity">Infinite · integrated expected score</option>
+              <option value="3">3 throws</option>
+              <option value="30">30 throws</option>
+              <option value="100" selected>100 throws</option>
+              <option value="1000">1,000 throws</option>
+              <option value="10000">10,000 throws</option>
+              <option value="custom">Custom count</option>
+            </select>
+          </div>
+          <div id="custom-count-wrap" class="field-group" hidden>
+            <label for="custom-count">Custom throw count</label>
+            <input id="custom-count" type="number" min="1" max="100000" step="1" value="50" inputmode="numeric">
+          </div>
+          <div class="sampling-row">
+            <div class="field-group sampling-field"><label for="sampler">Throw sequence</label><select id="sampler"><option value="random">Random</option><option value="halton">Halton · evenly spread</option></select></div>
+            <button id="reroll" class="icon-button" type="button" aria-label="Generate a new set of throws" title="Generate a new set of throws">↻</button>
+          </div>
+          <details class="advanced-settings method-notes">
+            <summary>How to read the results</summary>
+            <p><strong>Simulated points</strong> average the selected batch. Random draws use the browser’s random generator. Halton spreads the samples evenly for repeatable comparisons. The ↻ button generates the next batch.</p>
+            <p><strong>Expected points</strong> weight each field’s score by its landing probability. Every miss scores zero. The infinity setting uses numerical integration. Any dots shown there are a sample preview.</p>
+            <p><strong>Hit density</strong> is brightest at the most likely landing position for the current model. The downward-tailed preset illustrates one possible throw pattern. Its 2:1 axis ratio and tail strength of 4 are adjustable.</p>
+          </details>
+        </section>
+
+        <details class="panel method-notes">
+          <summary>License and numerical credits</summary>
+          <p>Darts Aim Optimizer is licensed under the Mozilla Public License 2.0. The readable JavaScript and CSS are included in this page’s source.</p>
+          <p>The normal probability calculation uses Hart’s approximation as described by Graeme West. The inverse calculation uses Peter J. Acklam’s approximation. <a href="https://s2.smu.edu/~aleskovs/emis/sqc2/accuratecumnorm.pdf#page=3">West’s paper</a> · <a href="https://stackedboxes.org/2017/05/01/acklams-normal-quantile-function/">Acklam’s method</a></p>
+          <details class="advanced-settings">
+            <summary>Read the MPL-2.0 license</summary>
+            <pre class="license-text"><!--LICENSE--></pre>
+          </details>
+        </details>
+
+        <section id="rank-panel" class="panel rank-panel" aria-labelledby="rank-title">
+          <div class="panel-heading rank-heading">
+            <h2 id="rank-title">Top five targets</h2>
+          </div>
+          <p class="rank-intro">Best point in each numbered wedge and bull area, ranked by expected points per dart.</p>
+          <button id="search" class="primary-button" type="button">Find best targets <span aria-hidden="true">→</span></button>
+          <p id="rank-status" class="rank-status" role="status" aria-live="polite">Choose a spread, then search the board.</p>
+          <div id="rank-list" class="rank-list" aria-label="Top target recommendations"></div>
+        </section>
+      </aside>
+    </div>
+    <button id="mobile-panel-switch" class="mobile-panel-switch" type="button" aria-controls="settings-column"><span id="mobile-panel-label">Settings</span><span class="panel-switch-icon" aria-hidden="true"></span></button>
+    <footer class="footer-note"><span>Scoring includes every throw. Misses count as zero.</span><span>Offline · runs in this browser</span></footer>
+  </main>
+<!--SCRIPTS-->
+</body>
+</html>
