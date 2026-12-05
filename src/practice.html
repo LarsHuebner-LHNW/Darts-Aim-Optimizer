@@ -1,0 +1,41 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<section id="practice-panel" class="panel" aria-labelledby="practice-title" hidden>
+  <div class="panel-heading"><h2 id="practice-title">Practice sessions</h2></div>
+  <p class="field-help">Aim at the red dot and record each landing. The target changes after three darts.</p>
+  <div class="field-group">
+    <label for="practice-history">Session</label>
+    <select id="practice-history"><option value="">Set up a new session</option></select>
+  </div>
+  <details id="practice-setup" class="advanced-settings" open>
+    <summary>Set up targets</summary>
+    <div class="field-group"><label for="practice-name">Session name</label><input id="practice-name" type="text" maxlength="80" value="Target comparison"></div>
+    <div class="field-group"><label for="practice-preset">Choose targets</label><select id="practice-preset"><option value="two">T20 and T19</option><option value="seven">Map my board · seven targets</option><option value="ranked">Current recommendations</option><option value="custom">Custom targets</option></select></div>
+    <div class="field-group"><label for="practice-target-count">Number of targets</label><input id="practice-target-count" type="number" min="1" max="7" step="1" value="2"></div>
+    <p class="field-help">Choose a target below, then tap the board to place its aim point. Coordinates are measured from the bull in millimetres.</p>
+    <div id="practice-targets" class="rank-list"></div>
+    <button id="practice-start" class="primary-button" type="button">Start a new session</button>
+    <p class="field-help">Starting saves a new session with the current spread and bias. Earlier sessions remain available.</p>
+  </details>
+  <div id="practice-live" hidden>
+    <p id="practice-current" class="player-note" aria-live="polite"></p>
+    <p id="practice-frozen" class="field-help"></p>
+    <form id="practice-field-entry" class="field-group">
+      <label for="practice-field">Record a field</label>
+      <div class="sampling-row"><select id="practice-field"></select><button id="practice-record-field" type="submit" class="secondary-button">Add</button></div>
+    </form>
+    <details class="advanced-settings">
+      <summary>Enter a landing by coordinates</summary>
+      <form id="practice-coordinate-entry" class="coordinate-entry">
+        <div class="coordinate-inputs">
+          <div class="field-group"><label for="practice-x">X position (mm)</label><input id="practice-x" type="number" step="any" required inputmode="decimal"></div>
+          <div class="field-group"><label for="practice-y">Y position (mm)</label><input id="practice-y" type="number" step="any" required inputmode="decimal"></div>
+          <button type="submit" class="secondary-button">Record hit</button>
+        </div>
+      </form>
+    </details>
+    <div class="calibration-actions"><button id="practice-undo" type="button" class="secondary-button">Undo last dart</button><button id="practice-new" type="button" class="secondary-button">Set up another session</button></div>
+    <div id="practice-results" class="rank-list" aria-live="polite"></div>
+    <p class="field-help">Offsets and spread use only darts recorded by position. Field entries contribute to scores and hit rates.</p>
+  </div>
+  <p id="practice-status" class="field-help" role="status"></p>
+</section>

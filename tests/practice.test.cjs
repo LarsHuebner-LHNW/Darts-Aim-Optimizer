@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../src/model.js');
+require('../src/practice.js');
+const P = globalThis.DartsPractice;
+const config = {kind: 'circular', radius: 20, ratio: 1, angle: 0, skew: 0, anchor: 'mean'};
+
+test('practice starts with two targets and board coverage follows the requested upper and lower groups', () => {
+  assert.deepEqual(P.presets('two').map(p => p.label), ['T20', 'T19']);
+  const targets = P.presets('seven');
+  assert.deepEqual(targets.map(p => p.label), ['IB', 'T9', 'T20', 'T4', 'T16', 'T3', 'T15']);
+  for (const point of targets) {
+    const field = DartsModel.board(point.x, point.y);
+    assert.equal(field.group === 'IB' ? field.group : field.label, point.label);
+  }
+  for (const [upper, lower] of [[1, 6], [2, 5], [3, 4]]) {
+    assert.ok(Math.hypot(targets[upper].x + targets[lower].x, targets[upper].y + targets[lower].y) < 1e-10);
+  }
+});
+
+test('three-dart rotation and undo retain the intended target while scores include field misses', () => {
+  let session = P.createSession('Comparison', P.presets('two'), config, 'one');
+  session = P.add(session, {label: 'T20'});
+  session = P.add(session, {label: 'S1'});
+  assert.equal(P.currentIndex(session), 0);
+  session = P.add(session, {label: 'Miss'});
+  assert.equal(P.currentIndex(session), 1);
+  session = P.add(session, {label: 'IB'});
+  assert.equal(session.entries[3].target, 1);
+  assert.equal(session.entries[3].score, 50);
+  assert.equal(P.summarize(session, 0).average, 61 / 3);
+  assert.equal(P.summarize(session, 0).hitRate, 1 / 3);
+  session.entries = session.entries.slice(0, 2);
+  assert.equal(P.currentIndex(session), 0);
+});
+
+test('expanding default targets chooses distinct fields while retaining deliberate duplicates', () => {
+  const targets = P.resizeTargets(P.presets('two'), 7);
+  assert.equal(targets.length, 7);
+  assert.equal(new Set(targets.map(point => point.label)).size, 7);
+  assert.deepEqual(targets.slice(0, 3).map(point => point.label), ['T20', 'T19', 'IB']);
+  const duplicate = P.presets('two')[0];
+  const custom = P.resizeTargets([duplicate, duplicate], 3);
+  assert.deepEqual(custom.slice(0, 2), [duplicate, duplicate]);
+  assert.equal(custom[2].label, 'IB');
+});
+
+test('coordinate-tagged entries agree with fields on entry and reload', () => {
+  const session = P.createSession('Position integrity', [P.presets('seven')[0]], config, 'one');
+  assert.throws(() => P.add(session, {label: 'T20', x: 0, y: 0}), /match/);
+  assert.throws(() => P.add(session, {x: 0}), /finite/);
+  assert.throws(() => P.add(session, {x: 0, y: Infinity}), /finite/);
+  const valid = P.add(session, {label: 'IB', x: 0, y: 0});
+  assert.equal(valid.entries[0].score, 50);
+  valid.entries[0].label = 'T20';
+  valid.entries[0].score = 60;
+  assert.throws(() => P.decode(JSON.stringify({sessions: [valid], activeId: 'one'})), /Unrecognized/);
+  valid.entries[0] = {target: 0, label: 'IB', score: 50, x: 0};
+  assert.throws(() => P.decode(JSON.stringify({sessions: [valid], activeId: 'one'})), /Unrecognized/);
+});
+
+test('coordinate bias and scatter use only measured positions and remain centred on their own mean', () => {
+  const aim = {x: 0, y: 103.4, label: 'T20'};
+  let session = P.createSession('Coordinates', [aim], config, 'one');
+  session = P.add(session, {x: 8, y: 91.4});
+  session = P.add(session, {label: 'T20'});
+  session = P.add(session, {x: 12, y: 95.4});
+  const summary = P.summarize(session, 0);
+  assert.equal(summary.count, 3);
+  assert.equal(summary.coordinateCount, 2);
+  assert.ok(Math.abs(summary.biasX - 10) < 1e-12);
+  assert.ok(Math.abs(summary.biasY + 10) < 1e-12);
+  assert.ok(Math.abs(summary.sx - Math.sqrt(8)) < 1e-12);
+  assert.ok(Math.abs(summary.sy - Math.sqrt(8)) < 1e-12);
+  assert.ok(Math.abs(summary.radius - Math.sqrt(8)) < 1e-12);
+  assert.equal(summary.hitRate, 1 / 3);
+});
+
+test('session snapshots preserve exact aim coordinates and throw model across setup changes and reloads', () => {
+  const targets = [{x: 0.123456, y: 103.123456, label: 'T20'}];
+  const model = {...config, biasX: 8, biasY: -12};
+  const session = P.createSession('Fine target', targets, model, 'one', '2026-12-05T12:00:00.000Z');
+  targets[0].x = 50;
+  model.radius = 80;
+  assert.equal(session.targets[0].x, 0.123456);
+  assert.equal(session.config.radius, 20);
+  assert.equal(session.config.biasY, -12);
+  const store = {sessions: [P.add(session, {x: -400, y: 0})], activeId: 'one'};
+  assert.deepEqual(P.decode(JSON.stringify(store)), store);
+  assert.equal(store.sessions[0].entries[0].score, 0);
+});
+
+test('practice rejects invalid targets and corrupt history instead of mixing scores or target assignments', () => {
+  assert.throws(() => P.createSession('Bad', [], config, 'one'));
+  assert.throws(() => P.createSession('Bad', Array(8).fill({x: 0, y: 0, label: 'IB'}), config, 'one'));
+  assert.throws(() => P.createSession('Bad', [{x: 171, y: 0, label: 'Miss'}], config, 'one'));
+  assert.throws(() => P.field('T21'));
+  const session = P.createSession('Bad data', P.presets('two'), config, 'one');
+  session.entries.push({target: 1, label: 'T20', score: 60});
+  assert.throws(() => P.decode(JSON.stringify({sessions: [session], activeId: 'one'})));
+});

@@ -1,0 +1,51 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<section id="visit-panel" class="visit-panel" aria-labelledby="visit-title" hidden>
+  <div class="visit-heading">
+    <div>
+      <h2 id="visit-title">Compare visit scores</h2>
+      <p>Each row shows the chance of scoring 0 to 180 points on one visit.</p>
+    </div>
+    <label class="visit-sort-label" for="visit-sort">Order rows</label>
+    <select id="visit-sort" class="visit-sort">
+      <option value="rank">Target ranking</option>
+      <option value="mean">Average visit score</option>
+      <option value="median">Median visit score</option>
+    </select>
+  </div>
+
+  <div class="visit-selection" id="visit-targets" aria-label="Select targets to compare or practice"></div>
+
+  <section id="visit-pair-view" class="visit-pair-view" aria-labelledby="visit-pair-title" hidden>
+    <div class="visit-pair-heading">
+      <h3 id="visit-pair-title">Selected pair</h3>
+      <div id="visit-pair-legend" class="visit-pair-legend" aria-label="Selected target series"></div>
+    </div>
+    <div class="visit-chart-scroll visit-pair-scroll" tabindex="0" aria-label="Scrollable overlaid score probability comparison">
+      <div class="visit-pair-inner">
+        <div id="visit-pair-y-label" class="visit-pair-y-label">Probability per visit</div>
+        <canvas id="visit-pair-chart" class="visit-pair-chart" tabindex="0" role="img" aria-label="Overlaid score probability distributions. Use left and right arrow keys to inspect each score."></canvas>
+        <div class="visit-pair-x-axis" aria-hidden="true"><span>0</span><span>30</span><span>60</span><span>90</span><span>120</span><span>150</span><span>180</span></div>
+      </div>
+    </div>
+    <p id="visit-pair-inspector" class="visit-pair-inspector" aria-live="polite">Focus or point to a score to compare both probabilities.</p>
+  </section>
+
+  <div class="visit-chart-scroll" tabindex="0" aria-label="Scrollable score probability charts">
+    <div class="visit-chart-inner">
+      <div class="visit-axis-head" aria-hidden="true"><span>Target</span><span id="visit-y-label">Probability per visit</span></div>
+      <div id="visit-charts" class="visit-charts"></div>
+      <div class="visit-x-axis" aria-hidden="true">
+        <span class="axis-caption">Score per visit</span>
+        <span class="axis-ticks"><i>0</i><i>30</i><i>60</i><i>90</i><i>120</i><i>150</i><i>180</i></span>
+      </div>
+    </div>
+  </div>
+
+  <p id="visit-inspector" class="visit-inspector" aria-live="polite">Focus or point to a bar to inspect its exact score probability.</p>
+
+  <div class="visit-metrics" id="visit-metrics" aria-label="Visit scoring metrics"></div>
+  <div class="visit-footer">
+    <p id="visit-selection-count" class="visit-selection-count">Choose up to two targets to compare their board positions.</p>
+    <button id="visit-practice" class="visit-practice" type="button" disabled>Practice selected targets</button>
+  </div>
+</section>

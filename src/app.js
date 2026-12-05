@@ -17,9 +17,12 @@
   let recordingCursor = {x: 0, y: 0};
   let aim = manualAim;
   let rankings = [];
+  let recommendations = [];
   let selected = -1;
-  let worker = null;
-  let workerUrl = null;
+  const searchJob = DartsJobs.slot();
+  const visitJob = DartsJobs.slot();
+  const mapJob = DartsJobs.slot();
+  let toleranceMap = null;
   let finiteCount = 100;
   let sample = null;
   let haltonStart = 1;
@@ -78,6 +81,9 @@
   const signed = value => (value > 0 ? '+' : '') + format(value, 1);
   const inRange = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
   const label = value => ({IB: 'Inner bull', OB: 'Outer bull', Miss: 'Miss'})[value] || value;
+  const getConfig = () => usePlayer ? recording.fit.config : config;
+  const objective = () => $('rank-objective').value;
+  const isExercise = () => mode === 'practice' || mode === 'checkout';
 
   function presetKey() {
     if (usePlayer) return null;
@@ -156,9 +162,17 @@
   }
 
   function render() {
+    if (isExercise()) {
+      const state = mode === 'practice' ? practice.board() : checkout.board();
+      $('board-hint').textContent = state.hint;
+      $('play-summary').textContent = state.summary;
+      boardView.draw({mode, aim: state.aim, model: null, density: false, hits: true,
+        points: state.points ?? [], rankings: [], selected: -1, tolerance: null});
+      return;
+    }
     if (mode === 'calibrate') {
       boardView.draw({mode, aim: recordingCursor, model: recording.model, density: $('cal-density').checked,
-        hits: true, points: recording.points, rankings: [], selected: -1});
+        hits: true, points: recording.points, rankings: [], selected: -1, tolerance: null});
       return;
     }
     if (!sample && (finiteCount !== null || $('hits').checked)) {
@@ -182,14 +196,23 @@
     $('sample-info').textContent = details.join(' · ');
     $('reroll').disabled = finiteCount === null && !$('hits').checked;
     $('sampler').disabled = $('reroll').disabled;
-    boardView.draw({model, aim, mode, rankings, selected, density: $('density').checked,
+    const loss = $('tolerance-loss').valueAsNumber;
+    const tolerance = mode === 'rank' && $('tolerance').checked && toleranceMap &&
+      Number.isFinite(loss) && $('tolerance-loss').validity.valid
+      ? {map: toleranceMap, loss: objective() === 'threshold' ? loss / 100 : loss} : null;
+    const distances = tolerance && DartsBoard.toleranceDistances(tolerance.map, tolerance.loss, aim);
+    $('tolerance-distances').textContent = distances
+      ? 'From this aim, about ' + ['left', 'right', 'up', 'down'].map(dir =>
+        format(distances[dir], 0) + ' mm ' + dir).join(' · ') + ' before leaving the region.'
+      : tolerance ? 'The nearest grid cell to this aim is outside the estimated tolerance region.' : '';
+    boardView.draw({model, aim, mode, rankings, selected, density: $('density').checked, tolerance,
       hits: $('hits').checked, points: sample?.points ?? []});
   }
 
   function recalculate() {
     sample = null;
     cancelAnimationFrame(pendingFrame);
-    if (mode === 'calibrate') { render(); return; }
+    if (mode === 'calibrate' || isExercise()) { render(); return; }
     pendingFrame = requestAnimationFrame(() => {
       expected = physics.expected(model, aim.x, aim.y);
       render();
@@ -208,6 +231,7 @@
 
   function displayRankings(results, message) {
     rankings = results;
+    if (results.length) recommendations = results;
     selected = -1;
     $('rank-list').replaceChildren();
     results.forEach((result, index) => {
@@ -222,7 +246,9 @@
       target.textContent = label(result.label);
       const score = document.createElement('span');
       score.className = 'rank-score';
-      score.textContent = result.expected.toFixed(2) + ' pts';
+      score.textContent = objective() === 'mean' ? (3 * result.expected).toFixed(2) + ' pts/visit'
+        : objective() === 'median' ? result.value + ' pts/visit'
+          : result.value > 0 && result.value < 0.0001 ? (100 * result.value).toPrecision(2) + '%' : (100 * result.value).toFixed(2) + '%';
       button.append(number, target, score);
       button.addEventListener('click', () => {
         showResult(index);
@@ -233,102 +259,139 @@
       });
       $('rank-list').append(button);
     });
-    const rounded = results.map(row => row.expected.toFixed(2));
+    const rounded = [...$('rank-list').querySelectorAll('.rank-score')].map(el => el.textContent);
     const tiedAtDisplayPrecision = new Set(rounded).size < rounded.length;
     $('rank-status').textContent = message + (tiedAtDisplayPrecision
-      ? ' Some targets tie to two decimal places.' : '');
+      ? ' Some targets tie at the displayed precision.' : '');
     if (mode === 'rank') {
       $('board-hint').textContent = results.length
         ? 'Select a ranked target to inspect its throws.'
         : 'The marker shows your last aim point until a target is found.';
     }
-    if (results.length) showResult(0);
+    $('visit-panel').hidden = true;
+    if (results.length) {
+      showResult(0);
+      function showVisits(visits) {
+        $('visit-panel').hidden = false;
+        // The expectation can be integrated directly with higher precision than
+        // the sampled histogram. Use it for display and the comparison sort.
+        comparison.set(results, visits.map((v, i) => ({...v, mean: 3 * results[i].expected})));
+      }
+      if (results.every(r => r.visit)) showVisits(results.map(r => r.visit));
+      else visitJob.run({kind: 'visits', config: getConfig(), rows: results}, showVisits,
+        error => { $('rank-status').textContent += ' Visit comparison unavailable. ' + error; });
+      updateTolerance();
+    }
   }
 
   function stopSearch() {
-    if (worker) worker.terminate();
-    worker = null;
-    if (workerUrl) URL.revokeObjectURL(workerUrl);
-    workerUrl = null;
+    searchJob.cancel();
+    visitJob.cancel();
+    mapJob.cancel();
+    $('cancel-search').hidden = true;
   }
 
   function refreshRanking() {
     stopSearch();
-    const key = mode === 'rank' ? presetKey() : null;
+    toleranceMap = null;
+    $('tolerance-status').textContent = '';
+    const key = mode === 'rank' && objective() === 'mean' ? presetKey() : null;
     $('search').disabled = Boolean(key);
     if (key) displayRankings(presets[key], 'Precomputed for this spread.');
     else displayRankings([], 'Choose Find best targets to rank this spread.');
   }
 
   function runSearch() {
+    if (objective() === 'threshold' && !$('rank-threshold').reportValidity()) return;
     stopSearch();
+    toleranceMap = null;
     $('search').disabled = true;
+    $('cancel-search').hidden = false;
     displayRankings([], 'Searching the board…');
     render();
-    function finish(message) {
-      stopSearch();
+    const options = {objective: objective(), threshold: $('rank-threshold').valueAsNumber};
+    searchJob.run({kind: 'ranking', config: getConfig(), options}, analysis => {
+      $('cancel-search').hidden = true;
       $('search').disabled = false;
-      $('rank-status').textContent = message;
-    }
-    try {
-      const source = [$('model-source').textContent, $('rank-source').textContent,
-        'self.onmessage = event => self.postMessage(DartsRank.search(event.data));'].join('\n');
-      workerUrl = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
-      const active = new Worker(workerUrl);
-      worker = active;
-      active.onmessage = event => {
-        if (worker !== active) return;
-        finish('');
-        displayRankings(event.data, 'Calculated for this spread.');
-      };
-      active.onerror = event => {
-        if (worker === active) finish('Search failed. ' + (event.message || 'Please try again.'));
-      };
-      active.postMessage(usePlayer ? recording.fit.config : config);
-    } catch (error) {
-      finish('Search unavailable. ' + error.message);
-    }
+      toleranceMap = analysis.map;
+      displayRankings(analysis.results, 'Calculated for this spread.');
+    }, error => {
+      $('cancel-search').hidden = true;
+      $('search').disabled = false;
+      $('rank-status').textContent = 'Search failed. ' + error;
+    }, fraction => { $('rank-status').textContent = 'Searching the board… ' + Math.round(100 * fraction) + '%'; });
+  }
+
+  function updateTolerance() {
+    const enabled = $('tolerance').checked;
+    $('tolerance-options').hidden = !enabled;
+    $('tolerance-status').textContent = '';
+    if (mode !== 'rank') return;
+    if (enabled && !toleranceMap && rankings.length && objective() === 'mean') {
+      $('tolerance-status').textContent = 'Calculating aim tolerance…';
+      mapJob.run({kind: 'mean-map', config: getConfig(), rows: rankings}, map => {
+        toleranceMap = map;
+        $('tolerance-status').textContent = '';
+        render();
+      }, error => { $('tolerance-status').textContent = 'Tolerance map unavailable. ' + error; });
+    } else if (enabled && !rankings.length) {
+      $('tolerance-status').textContent = 'The region appears after the target search.';
+    } else if (!enabled) mapJob.cancel();
+    render();
   }
 
   function changeConfig(patch) {
+    recommendations = [];
     usePlayer = false;
     config = {...config, ...patch};
     model = physics.make(config);
     updateInputs();
     refreshRanking();
     recalculate();
+    if (mode === 'checkout') checkout.calculate();
   }
 
   function setMode(next) {
+    if (mode === 'checkout' && next !== 'checkout') checkout.leave();
     if (next === 'aim') aim = manualAim;
     mode = next;
     panelScroll.settings = 0;
     panelScroll.board = 0;
     $('mobile-mode').value = next;
     $('mobile-record-summary').hidden = next !== 'calibrate';
-    for (const id of ['aim', 'rank', 'calibrate']) {
+    for (const id of ['aim', 'rank', 'calibrate', 'practice', 'checkout']) {
       $('mode-' + id).setAttribute('aria-pressed', String(next === id));
     }
     const calibrating = mode === 'calibrate';
-    $('board').setAttribute('aria-label', calibrating
+    $('board').setAttribute('aria-label', calibrating || isExercise()
       ? 'Record a dart landing. Click, or move the cursor with the arrow keys and press Enter to record.'
       : mode === 'rank' ? 'Ranked aim points. Use the arrow keys to select a result.'
         : 'Choose an aim point. Click the board or use the arrow keys to move.');
     $('rank-panel').hidden = next !== 'rank';
     $('calibration-panel').hidden = !calibrating;
-    for (const selector of ['.settings-panel', '.result-card', '.overlay-controls']) {
-      document.querySelector(selector).hidden = calibrating;
-    }
+    $('practice-panel').hidden = next !== 'practice';
+    $('checkout-panel').hidden = next !== 'checkout';
+    $('play-summary').hidden = !isExercise();
+    $('simulation-controls').hidden = isExercise();
+    $('settings-title').textContent = isExercise() ? 'Throw model' : 'Spread & simulation';
+    document.querySelector('.settings-panel').hidden = calibrating;
+    document.querySelector('.result-card').hidden = calibrating || isExercise();
+    document.querySelector('.overlay-controls').hidden = calibrating || isExercise();
     $('board-hint').textContent = next === 'aim'
       ? 'Select a spot on the board to aim there.'
       : calibrating ? 'Aim at the bull. Mark each dart where it landed.'
         : 'Select a ranked target to inspect its throws.';
     refreshRanking();
     recalculate();
+    if (mode === 'checkout') checkout.calculate();
   }
 
   const boardView = DartsBoard.mount($('board'), (x, y, action) => {
-    if (mode === 'calibrate') {
+    if (mode === 'practice') practice.tap(x, y);
+    else if (mode === 'checkout') {
+      const field = physics.board(x, y);
+      checkout.record(field.group === 'IB' || field.group === 'OB' ? field.group : field.label);
+    } else if (mode === 'calibrate') {
       if (action?.type === 'cursor') {
         recordingCursor = {x, y};
         render();
@@ -354,6 +417,7 @@
   };
   function applyRecording(next) {
     if (!recording.fit) return;
+    recommendations = [];
     usePlayer = true;
     model = recording.model;
     updateInputs();
@@ -361,6 +425,7 @@
   }
   const recording = DartsRecording.mount(() => {
     const previouslyMeasured = usePlayer;
+    if (previouslyMeasured) recommendations = [];
     if (usePlayer) {
       usePlayer = Boolean(recording.fit);
       model = recording.model ?? physics.make(config);
@@ -368,6 +433,7 @@
     updateInputs();
     if (previouslyMeasured && mode !== 'calibrate') refreshRanking();
     if (mode === 'calibrate' || previouslyMeasured) recalculate();
+    if (previouslyMeasured && mode === 'checkout') checkout.calculate();
   }, next => {
     applyRecording(next);
     if (page.dataset.layout === 'mobile') {
@@ -376,15 +442,41 @@
     }
     if (next === 'rank') runSearch();
   });
+  const practice = DartsPractice.mount({getConfig, getRankings: () => recommendations,
+    onChange: () => { if (mode === 'practice') render(); }});
+  const checkout = DartsCheckoutUI.mount(getConfig, () => { if (mode === 'checkout') render(); });
+  const comparison = DartsComparison.mount(rows => {
+    practice.fromRankings(rows);
+    setMode('practice');
+    if (page.dataset.layout === 'mobile') showPanel('settings');
+  });
   $('mobile-mode').onchange = e => {
-    showPanel('board');
     setMode(e.target.value);
+    showPanel(isExercise() ? 'settings' : 'board');
   };
   $('cal-density').onchange = render;
-  $('mode-aim').onclick = () => setMode('aim');
-  $('mode-rank').onclick = () => setMode('rank');
-  $('mode-calibrate').onclick = () => setMode('calibrate');
+  for (const id of ['aim', 'rank', 'calibrate', 'practice', 'checkout']) {
+    $('mode-' + id).onclick = () => setMode(id);
+  }
+  $('rank-objective').onchange = () => {
+    const probability = objective() === 'threshold';
+    $('threshold-controls').hidden = !probability;
+    $('tolerance-label').textContent = probability ? 'Maximum loss (percentage points)' : 'Maximum loss (points per visit)';
+    $('tolerance-loss').max = probability ? '100' : '180';
+    $('tolerance-loss').value = '1';
+    recommendations = [];
+    refreshRanking();
+    recalculate();
+  };
+  $('rank-threshold').oninput = () => { recommendations = []; refreshRanking(); recalculate(); };
+  $('tolerance').onchange = updateTolerance;
+  $('tolerance-loss').oninput = render;
   $('search').onclick = runSearch;
+  $('cancel-search').onclick = () => {
+    stopSearch();
+    $('search').disabled = false;
+    $('rank-status').textContent = 'Search cancelled.';
+  };
   $('model-kind').onchange = e => {
     const kind = e.target.value;
     if (kind === 'player') { applyRecording(mode); return; }
@@ -447,12 +539,15 @@
   };
   $('density').onchange = render;
   $('hits').onchange = render;
-  window.addEventListener('pagehide', stopSearch);
+  window.addEventListener('pagehide', () => { stopSearch(); checkout.leave(); });
   window.addEventListener('pageshow', event => {
-    if (event.persisted && mode === 'rank' && rankings.length === 0) {
-      refreshRanking();
+    if (!event.persisted) return;
+    if (mode === 'rank') {
+      if (rankings.length) displayRankings(rankings, 'Restored for this spread.');
+      else refreshRanking();
       recalculate();
     }
+    if (mode === 'checkout') checkout.calculate();
   });
   updateInputs();
   setMode('aim');

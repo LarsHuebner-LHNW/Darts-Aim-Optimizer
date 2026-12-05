@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f3ed">
   <title>Darts Aim Optimizer</title>
-  <meta name="description" content="Find the five best places to aim on a dartboard for your throw pattern. Simulate scores or measure your spread from real throws.">
+  <meta name="description" content="Find the best aim points for your throw, compare three-dart scores, track practice sessions and plan double-out finishes.">
   <link rel="license" href="https://www.mozilla.org/MPL/2.0/">
 <!--STYLE-->
 </head>
@@ -24,6 +24,8 @@
           <button class="mode-button" id="mode-calibrate" type="button" aria-pressed="false">
             Aim determination
           </button>
+          <button class="mode-button" id="mode-practice" type="button" aria-pressed="false">Practice</button>
+          <button class="mode-button" id="mode-checkout" type="button" aria-pressed="false">Checkouts</button>
       </div>
       <button id="layout-switch" class="layout-switch" type="button" aria-label="Switch to mobile layout" title="Switch to mobile layout"><span class="device-icon" aria-hidden="true"></span></button>
     </header>
@@ -33,6 +35,8 @@
         <option value="aim">Choose aim point</option>
         <option value="rank">Find best targets</option>
         <option value="calibrate">Aim determination</option>
+        <option value="practice">Practice</option>
+        <option value="checkout">Checkouts</option>
       </select>
     </div>
     <div class="workspace">
@@ -83,9 +87,13 @@
           </div>
         </section>
         <p id="mobile-record-summary" class="mobile-record-summary" aria-live="polite" hidden>0 darts recorded</p>
+        <div id="play-summary" class="panel play-summary" role="status" hidden></div>
+        <!--COMPARISON-->
       </section>
 
       <aside id="settings-column" class="controls-column" aria-label="Throw settings and target rankings" tabindex="-1">
+        <!--PRACTICE-->
+        <!--CHECKOUT-->
         <section id="calibration-panel" class="panel calibration-panel" aria-labelledby="calibration-title" hidden>
           <div class="panel-heading"><h2 id="calibration-title">Measure your throw</h2></div>
           <p class="calibration-instructions">Aim every dart at the inner bull and mark each landing once. Keep recording after the first ten to refine your profile.</p>
@@ -195,7 +203,7 @@
           </details>
           </div>
 
-          <div class="section-rule"></div>
+          <div id="simulation-controls"><div class="section-rule"></div>
           <div class="field-group">
             <label for="count">Number of throws</label>
             <select id="count">
@@ -222,6 +230,7 @@
             <p><strong>Expected points</strong> weight each field’s score by its landing probability. Every miss scores zero. The infinity setting uses numerical integration. Any dots shown there are a sample preview.</p>
             <p><strong>Hit density</strong> is brightest at the most likely landing position for the current model. The downward-tailed preset illustrates one possible throw pattern. Its 2:1 axis ratio and tail strength of 4 are adjustable.</p>
           </details>
+          </div>
         </section>
 
         <details class="panel method-notes">
@@ -238,10 +247,36 @@
           <div class="panel-heading rank-heading">
             <h2 id="rank-title">Top five targets</h2>
           </div>
-          <p class="rank-intro">Best point in each numbered wedge and bull area, ranked by expected points per dart.</p>
+          <p class="rank-intro">Five distinct wedges or bull areas. Each visit uses three independent darts aimed at the same spot.</p>
+          <div class="field-group">
+            <label for="rank-objective">Find targets for</label>
+            <select id="rank-objective">
+              <option value="mean">Highest mean visit score</option>
+              <option value="median">Highest median visit score</option>
+              <option value="threshold">Chance of reaching a visit score</option>
+            </select>
+          </div>
+          <div id="threshold-controls" class="field-group" hidden>
+            <label for="rank-threshold">Score at least (points per visit)</label>
+            <input id="rank-threshold" type="number" min="1" max="180" step="1" value="100" list="visit-milestones" required>
+            <datalist id="visit-milestones"><option value="100"></option><option value="140"></option><option value="180"></option></datalist>
+          </div>
           <button id="search" class="primary-button" type="button">Find best targets <span aria-hidden="true">→</span></button>
+          <button id="cancel-search" class="secondary-button" type="button" hidden>Cancel search</button>
           <p id="rank-status" class="rank-status" role="status" aria-live="polite">Choose a spread, then search the board.</p>
           <div id="rank-list" class="rank-list" aria-label="Top target recommendations"></div>
+          <div class="advanced-settings tolerance-controls">
+            <label class="switch-row" for="tolerance"><input id="tolerance" type="checkbox">
+              <span class="switch" aria-hidden="true"></span><strong>Show aim tolerance</strong>
+            </label>
+            <div class="field-group" id="tolerance-options" hidden>
+              <label id="tolerance-label" for="tolerance-loss">Maximum loss (points per visit)</label>
+              <input id="tolerance-loss" type="number" min="0" max="180" value="1" step="any">
+              <small class="field-help">Blue marks aim points within this loss of the best. Pale blue marks cells near the numerical cutoff. Orange shows where darts land.</small>
+              <output class="field-help" id="tolerance-distances" aria-live="polite"></output>
+            </div>
+            <small class="field-help" id="tolerance-status" role="status"></small>
+          </div>
         </section>
       </aside>
     </div>

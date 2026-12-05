@@ -15,19 +15,30 @@ function buildPage() {
   const scripts = [
     script('model.js', 'model-source'),
     script('fit.js', 'fit-source'),
+    script('visit.js', 'visit-source'),
+    script('checkout.js', 'checkout-source'),
     '<script type="application/json" id="preset-data">' +
       JSON.stringify(JSON.parse(read('presets.json'))) + '</script>',
     '<script type="text/plain" id="rank-source">\n' + read('rank.js') + '\n</script>',
     script('board.js', 'board-source'),
     script('recording.js', 'recording-source'),
+    script('jobs.js', 'jobs-source'),
+    script('checkout-ui.js', 'checkout-ui-source'),
+    script('comparison.js', 'comparison-source'),
+    script('practice.js', 'practice-source'),
     script('app.js', 'app-source')
   ].join('\n');
-  const template = read('template.html');
+  let template = read('template.html');
+  for (const fragment of ['comparison', 'practice', 'checkout']) {
+    const marker = '<!--' + fragment.toUpperCase() + '-->';
+    if (!template.includes(marker)) throw new Error('Missing template marker ' + marker);
+    template = template.replace(marker, () => read(fragment + '.html'));
+  }
   const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
   for (const marker of ['<!--STYLE-->', '<!--SCRIPTS-->', '<!--LICENSE-->']) {
     if (!template.includes(marker)) throw new Error('Missing template marker ' + marker);
   }
-  return template.replace('<!--STYLE-->', () => '<style>\n' + read('style.css') + '\n</style>')
+  return template.replace('<!--STYLE-->', () => '<style>\n' + read('style.css') + '\n' + read('comparison.css') + '\n</style>')
     .replace('<!--LICENSE-->', () => license.replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
     .replace('<!--SCRIPTS-->', () => scripts);
 }

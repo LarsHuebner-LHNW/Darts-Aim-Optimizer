@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<section id="checkout-panel" class="panel" aria-labelledby="checkout-title" hidden>
+  <div class="panel-heading"><h2 id="checkout-title">Checkout trainer</h2></div>
+  <p class="rank-intro">Find the aim with the highest estimated chance of finishing this visit on a double, using your selected throw model.</p>
+  <form id="checkout-form">
+    <div class="axes-grid">
+      <div class="field-group"><label for="checkout-score">Points remaining</label>
+        <input id="checkout-score" type="number" min="2" max="170" step="1" value="32" required></div>
+      <div class="field-group"><label for="checkout-darts">Darts in hand</label>
+        <select id="checkout-darts"><option>1</option><option selected>2</option><option>3</option></select></div>
+    </div>
+    <button id="checkout-plan" type="submit" class="primary-button">Plan visit</button>
+    <p class="field-help">A bust ends this exercise and restores its starting score.</p>
+  </form>
+  <p id="checkout-status" class="checkout-status" role="status">Enter your score and darts in hand.</p>
+  <div id="checkout-play" hidden>
+    <div class="sampling-row">
+      <div class="field-group"><label for="checkout-field">Actual landing</label><select id="checkout-field"></select></div>
+      <button id="checkout-record" class="secondary-button" type="button">Record</button>
+    </div>
+    <p class="field-help">You can also mark the landing directly on the board.</p>
+    <div id="checkout-branches" hidden>
+      <h3>Likely next throws</h3>
+      <ul id="checkout-followups"></ul>
+    </div>
+  </div>
+  <button id="checkout-next" class="secondary-button" type="button" hidden>Start next visit</button>
+</section>

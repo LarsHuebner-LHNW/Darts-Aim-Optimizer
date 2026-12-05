@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f3ed">
   <title>Darts Aim Optimizer</title>
-  <meta name="description" content="Find the five best places to aim on a dartboard for your throw pattern. Simulate scores or measure your spread from real throws.">
+  <meta name="description" content="Find the best aim points for your throw, compare three-dart scores, track practice sessions and plan double-out finishes.">
   <link rel="license" href="https://www.mozilla.org/MPL/2.0/">
 <style>
 /* SPDX-License-Identifier: MPL-2.0 */
@@ -83,7 +83,8 @@ h2 { font-size: 21px; line-height: 1.18; letter-spacing: -.035em; font-weight: 6
 .field-group { margin-top: 13px; min-width: 0; }
 label, summary { font-size: 13px; }
 .field-group > label, .label-line label { display: block; margin-bottom: 6px; font-weight: 610; }
-input[type=number], select { width: 100%; min-height: 38px; border: 1px solid #bcc8bd; border-radius: 7px; background: white; padding: 6px 10px; font-size: 14px; }
+input[type=number], input[type=text], select { width: 100%; min-height: 38px; border: 1px solid #bcc8bd; border-radius: 7px; background: white; padding: 6px 10px; font-size: 14px; }
+#practice-field-entry .sampling-row, #checkout-play .sampling-row { grid-template-columns: minmax(0,1fr) auto; align-items: end; }
 input[type=number] { font-variant-numeric: tabular-nums; }
 .input-with-unit, .radius-input-row { position: relative; }
 .input-with-unit input, .radius-input-row input { padding-right: 64px; }
@@ -103,8 +104,18 @@ input[type=number] { font-variant-numeric: tabular-nums; }
 .icon-button { height: 38px; border-radius: 7px; font-size: 21px; color: var(--forest); background: #edf2e9; border: 1px solid #bdcbbf; }
 button:disabled, select:disabled { opacity: .58; cursor: default; }
 .rank-panel { order: -1; }
+#practice-panel, #checkout-panel { order: -1; }
+.play-summary { margin-top: 12px; color: var(--forest); font-weight: 600; }
+.checkout-status { margin-top: 14px; padding: 10px; background: #edf4e9; border-radius: 7px; font-size: 14px; line-height: 1.5; }
+#checkout-branches h3 { font-size: 14px; margin: 15px 0 6px; }
+#checkout-followups { padding-left: 20px; font-size: 13px; line-height: 1.6; margin: 0; }
+#checkout-play .sampling-row { grid-template-columns: minmax(0, 1fr) auto; }
+#checkout-next { margin-top: 10px; }
+.tolerance-controls { padding-top: 12px; }
+.tolerance-controls .switch-row strong { font-size: 13px; }
 .primary-button { width: 100%; margin-top: 11px; padding: 10px 14px; display: flex; justify-content: space-between; font-weight: 600; border: 0; border-radius: 8px; color: white; background: var(--forest); }
 .rank-status { font-size: 12px; margin-top: 8px; color: var(--muted); }
+#cancel-search { margin-top: 8px; }
 .rank-list { display: grid; gap: 6px; }
 .rank-list:not(:empty) { margin-top: 12px; }
 .rank-result { display: grid; align-items: center; grid-template-columns: 23px 1fr auto; gap: 10px; padding: 8px 11px; font-size: 14px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
@@ -161,7 +172,7 @@ html[data-layout="mobile"] .topbar { min-height: 58px; height: auto; flex-direct
 html[data-layout="mobile"] .topbar h1 { font-size: 19px; }
 html[data-layout="mobile"] .mode-bar { display: none; }
 html[data-layout="mobile"] .mobile-mode-select { display: block; margin-top: 10px; }
-html[data-layout="mobile"] input[type=number], html[data-layout="mobile"] select { font-size: 16px; }
+html[data-layout="mobile"] input[type=number], html[data-layout="mobile"] input[type=text], html[data-layout="mobile"] select { font-size: 16px; }
 html[data-layout="mobile"] #mobile-mode { min-height: 44px; font-weight: 650; color: var(--forest); }
 html[data-layout="mobile"] .workspace { display: block; min-width: 0; margin-top: 10px; overflow-y: auto; overscroll-behavior-y: contain; }
 html[data-layout="mobile"][data-panel="settings"] .board-column { display: none; }
@@ -199,6 +210,65 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
   .overlay-controls { gap: 12px; }
 }
 
+/* SPDX-License-Identifier: MPL-2.0 */
+.visit-panel { margin-top: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 3px 12px #20342606; }
+.visit-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(130px, 180px); gap: 12px; align-items: end; }
+.visit-heading h2 { margin: 0; color: var(--ink); font-size: 19px; line-height: 1.2; letter-spacing: -.035em; }
+.visit-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.visit-sort-label { color: var(--muted); font-size: 12px; }
+.visit-sort { min-height: 36px; border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; background: #fff; font-size: 12px; }
+.visit-selection { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
+.visit-target { min-height: 38px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); background: white; font-size: 12px; font-weight: 600; }
+.visit-target[aria-pressed="true"] { color: var(--forest); border-color: #8ca993; background: #edf4ed; }
+.visit-pair-view { margin-top: 15px; padding: 12px; border: 1px solid #e3e8e1; border-radius: 9px; background: #fcfdf9; }
+.visit-pair-view[hidden] { display: none; }
+.visit-pair-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.visit-pair-heading h3 { margin: 0; color: var(--ink); font-size: 13px; font-weight: 680; }
+.visit-pair-legend { display: flex; flex-wrap: wrap; gap: 10px; }
+.visit-pair-legend-item { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+.visit-pair-legend-item i { width: 9px; height: 9px; display: inline-block; border-radius: 2px; }
+.visit-pair-scroll { margin-top: 7px; }
+.visit-pair-inner { width: 100%; }
+.visit-pair-y-label { margin-bottom: 4px; color: var(--muted); font-size: 11px; text-align: center; }
+.visit-pair-chart { display: block; width: 100%; height: 136px; border-radius: 4px; cursor: crosshair; }
+.visit-pair-x-axis { display: flex; justify-content: space-between; margin: 5px 0 0; border-top: 1px solid #aeb8af; padding-top: 4px; color: var(--muted); font-size: 10px; }
+.visit-pair-inspector { min-height: 18px; margin-top: 7px; color: #384b3f; font-size: 12px; font-variant-numeric: tabular-nums; }
+.visit-chart-scroll { overflow-x: auto; margin: 14px -5px 0; padding: 0 5px 5px; overscroll-behavior-inline: contain; }
+.visit-chart-inner { width: 100%; }
+.visit-axis-head { display: grid; grid-template-columns: minmax(60px, 17%) minmax(0, 1fr); gap: 7px; align-items: end; padding: 0 0 6px; color: var(--muted); font-size: 11px; }
+#visit-y-label { text-align: center; }
+.visit-charts { display: grid; gap: 6px; }
+.visit-chart-row { display: grid; grid-template-columns: minmax(60px, 17%) minmax(0, 1fr); align-items: center; gap: 7px; min-height: 61px; padding: 3px 5px; border: 1px solid transparent; border-radius: 8px; }
+.visit-chart-row:has(.visit-chart:focus-visible) { border-color: #98ae9d; background: #f8faf6; }
+.visit-chart-name { overflow: hidden; color: #43544a; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.visit-chart { display: block; width: 100%; height: 55px; border-radius: 4px; outline-offset: 1px; cursor: crosshair; }
+.visit-x-axis { display: grid; grid-template-columns: minmax(60px, 17%) minmax(0, 1fr); gap: 7px; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.axis-caption { align-self: center; }
+.axis-ticks { display: flex; justify-content: space-between; padding-top: 4px; border-top: 1px solid #aeb8af; font-style: normal; }
+.axis-ticks i { font-style: normal; }
+.visit-inspector { min-height: 20px; margin-top: 9px; color: #384b3f; font-size: 12px; font-variant-numeric: tabular-nums; }
+.visit-metrics { display: grid; gap: 5px; margin-top: 9px; overflow-x: auto; }
+.visit-metric-row { display: grid; grid-template-columns: minmax(90px, 1.4fr) repeat(5, minmax(52px, 1fr)); gap: 5px; align-items: center; min-width: 480px; padding: 7px 8px; border-top: 1px solid #edf0e9; }
+.visit-metric-row > strong { overflow: hidden; color: #43544a; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.visit-metric-cell { display: grid; gap: 2px; justify-items: end; }
+.visit-metric-cell small { color: #68766d; font-size: 11px; }
+.visit-metric-cell b { color: var(--forest); font-size: 12px; font-variant-numeric: tabular-nums; }
+.visit-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); }
+.visit-selection-count { color: var(--muted); font-size: 12px; }
+.visit-practice { min-height: 40px; padding: 8px 12px; border: 0; border-radius: 7px; color: white; background: var(--forest); font-size: 12px; font-weight: 650; }
+.visit-practice:disabled { opacity: .5; cursor: default; }
+@media (max-width: 740px) {
+  .visit-panel { padding: 14px 12px; }
+  .visit-heading { grid-template-columns: 1fr auto; gap: 8px; }
+  .visit-heading > div { grid-column: 1 / -1; }
+  .visit-sort-label { align-self: center; }
+  .visit-sort { width: auto; min-width: 150px; }
+  .visit-metrics { overflow-x: auto; }
+  .visit-footer { align-items: stretch; flex-direction: column; }
+  .visit-practice { width: 100%; min-height: 44px; }
+  .visit-target { min-height: 40px; }
+}
+
 </style>
 </head>
 <body>
@@ -215,6 +285,8 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
           <button class="mode-button" id="mode-calibrate" type="button" aria-pressed="false">
             Aim determination
           </button>
+          <button class="mode-button" id="mode-practice" type="button" aria-pressed="false">Practice</button>
+          <button class="mode-button" id="mode-checkout" type="button" aria-pressed="false">Checkouts</button>
       </div>
       <button id="layout-switch" class="layout-switch" type="button" aria-label="Switch to mobile layout" title="Switch to mobile layout"><span class="device-icon" aria-hidden="true"></span></button>
     </header>
@@ -224,6 +296,8 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
         <option value="aim">Choose aim point</option>
         <option value="rank">Find best targets</option>
         <option value="calibrate">Aim determination</option>
+        <option value="practice">Practice</option>
+        <option value="checkout">Checkouts</option>
       </select>
     </div>
     <div class="workspace">
@@ -274,9 +348,133 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
           </div>
         </section>
         <p id="mobile-record-summary" class="mobile-record-summary" aria-live="polite" hidden>0 darts recorded</p>
+        <div id="play-summary" class="panel play-summary" role="status" hidden></div>
+        <!-- SPDX-License-Identifier: MPL-2.0 -->
+<section id="visit-panel" class="visit-panel" aria-labelledby="visit-title" hidden>
+  <div class="visit-heading">
+    <div>
+      <h2 id="visit-title">Compare visit scores</h2>
+      <p>Each row shows the chance of scoring 0 to 180 points on one visit.</p>
+    </div>
+    <label class="visit-sort-label" for="visit-sort">Order rows</label>
+    <select id="visit-sort" class="visit-sort">
+      <option value="rank">Target ranking</option>
+      <option value="mean">Average visit score</option>
+      <option value="median">Median visit score</option>
+    </select>
+  </div>
+
+  <div class="visit-selection" id="visit-targets" aria-label="Select targets to compare or practice"></div>
+
+  <section id="visit-pair-view" class="visit-pair-view" aria-labelledby="visit-pair-title" hidden>
+    <div class="visit-pair-heading">
+      <h3 id="visit-pair-title">Selected pair</h3>
+      <div id="visit-pair-legend" class="visit-pair-legend" aria-label="Selected target series"></div>
+    </div>
+    <div class="visit-chart-scroll visit-pair-scroll" tabindex="0" aria-label="Scrollable overlaid score probability comparison">
+      <div class="visit-pair-inner">
+        <div id="visit-pair-y-label" class="visit-pair-y-label">Probability per visit</div>
+        <canvas id="visit-pair-chart" class="visit-pair-chart" tabindex="0" role="img" aria-label="Overlaid score probability distributions. Use left and right arrow keys to inspect each score."></canvas>
+        <div class="visit-pair-x-axis" aria-hidden="true"><span>0</span><span>30</span><span>60</span><span>90</span><span>120</span><span>150</span><span>180</span></div>
+      </div>
+    </div>
+    <p id="visit-pair-inspector" class="visit-pair-inspector" aria-live="polite">Focus or point to a score to compare both probabilities.</p>
+  </section>
+
+  <div class="visit-chart-scroll" tabindex="0" aria-label="Scrollable score probability charts">
+    <div class="visit-chart-inner">
+      <div class="visit-axis-head" aria-hidden="true"><span>Target</span><span id="visit-y-label">Probability per visit</span></div>
+      <div id="visit-charts" class="visit-charts"></div>
+      <div class="visit-x-axis" aria-hidden="true">
+        <span class="axis-caption">Score per visit</span>
+        <span class="axis-ticks"><i>0</i><i>30</i><i>60</i><i>90</i><i>120</i><i>150</i><i>180</i></span>
+      </div>
+    </div>
+  </div>
+
+  <p id="visit-inspector" class="visit-inspector" aria-live="polite">Focus or point to a bar to inspect its exact score probability.</p>
+
+  <div class="visit-metrics" id="visit-metrics" aria-label="Visit scoring metrics"></div>
+  <div class="visit-footer">
+    <p id="visit-selection-count" class="visit-selection-count">Choose up to two targets to compare their board positions.</p>
+    <button id="visit-practice" class="visit-practice" type="button" disabled>Practice selected targets</button>
+  </div>
+</section>
+
       </section>
 
       <aside id="settings-column" class="controls-column" aria-label="Throw settings and target rankings" tabindex="-1">
+        <!-- SPDX-License-Identifier: MPL-2.0 -->
+<section id="practice-panel" class="panel" aria-labelledby="practice-title" hidden>
+  <div class="panel-heading"><h2 id="practice-title">Practice sessions</h2></div>
+  <p class="field-help">Aim at the red dot and record each landing. The target changes after three darts.</p>
+  <div class="field-group">
+    <label for="practice-history">Session</label>
+    <select id="practice-history"><option value="">Set up a new session</option></select>
+  </div>
+  <details id="practice-setup" class="advanced-settings" open>
+    <summary>Set up targets</summary>
+    <div class="field-group"><label for="practice-name">Session name</label><input id="practice-name" type="text" maxlength="80" value="Target comparison"></div>
+    <div class="field-group"><label for="practice-preset">Choose targets</label><select id="practice-preset"><option value="two">T20 and T19</option><option value="seven">Map my board · seven targets</option><option value="ranked">Current recommendations</option><option value="custom">Custom targets</option></select></div>
+    <div class="field-group"><label for="practice-target-count">Number of targets</label><input id="practice-target-count" type="number" min="1" max="7" step="1" value="2"></div>
+    <p class="field-help">Choose a target below, then tap the board to place its aim point. Coordinates are measured from the bull in millimetres.</p>
+    <div id="practice-targets" class="rank-list"></div>
+    <button id="practice-start" class="primary-button" type="button">Start a new session</button>
+    <p class="field-help">Starting saves a new session with the current spread and bias. Earlier sessions remain available.</p>
+  </details>
+  <div id="practice-live" hidden>
+    <p id="practice-current" class="player-note" aria-live="polite"></p>
+    <p id="practice-frozen" class="field-help"></p>
+    <form id="practice-field-entry" class="field-group">
+      <label for="practice-field">Record a field</label>
+      <div class="sampling-row"><select id="practice-field"></select><button id="practice-record-field" type="submit" class="secondary-button">Add</button></div>
+    </form>
+    <details class="advanced-settings">
+      <summary>Enter a landing by coordinates</summary>
+      <form id="practice-coordinate-entry" class="coordinate-entry">
+        <div class="coordinate-inputs">
+          <div class="field-group"><label for="practice-x">X position (mm)</label><input id="practice-x" type="number" step="any" required inputmode="decimal"></div>
+          <div class="field-group"><label for="practice-y">Y position (mm)</label><input id="practice-y" type="number" step="any" required inputmode="decimal"></div>
+          <button type="submit" class="secondary-button">Record hit</button>
+        </div>
+      </form>
+    </details>
+    <div class="calibration-actions"><button id="practice-undo" type="button" class="secondary-button">Undo last dart</button><button id="practice-new" type="button" class="secondary-button">Set up another session</button></div>
+    <div id="practice-results" class="rank-list" aria-live="polite"></div>
+    <p class="field-help">Offsets and spread use only darts recorded by position. Field entries contribute to scores and hit rates.</p>
+  </div>
+  <p id="practice-status" class="field-help" role="status"></p>
+</section>
+
+        <!-- SPDX-License-Identifier: MPL-2.0 -->
+<section id="checkout-panel" class="panel" aria-labelledby="checkout-title" hidden>
+  <div class="panel-heading"><h2 id="checkout-title">Checkout trainer</h2></div>
+  <p class="rank-intro">Find the aim with the highest estimated chance of finishing this visit on a double, using your selected throw model.</p>
+  <form id="checkout-form">
+    <div class="axes-grid">
+      <div class="field-group"><label for="checkout-score">Points remaining</label>
+        <input id="checkout-score" type="number" min="2" max="170" step="1" value="32" required></div>
+      <div class="field-group"><label for="checkout-darts">Darts in hand</label>
+        <select id="checkout-darts"><option>1</option><option selected>2</option><option>3</option></select></div>
+    </div>
+    <button id="checkout-plan" type="submit" class="primary-button">Plan visit</button>
+    <p class="field-help">A bust ends this exercise and restores its starting score.</p>
+  </form>
+  <p id="checkout-status" class="checkout-status" role="status">Enter your score and darts in hand.</p>
+  <div id="checkout-play" hidden>
+    <div class="sampling-row">
+      <div class="field-group"><label for="checkout-field">Actual landing</label><select id="checkout-field"></select></div>
+      <button id="checkout-record" class="secondary-button" type="button">Record</button>
+    </div>
+    <p class="field-help">You can also mark the landing directly on the board.</p>
+    <div id="checkout-branches" hidden>
+      <h3>Likely next throws</h3>
+      <ul id="checkout-followups"></ul>
+    </div>
+  </div>
+  <button id="checkout-next" class="secondary-button" type="button" hidden>Start next visit</button>
+</section>
+
         <section id="calibration-panel" class="panel calibration-panel" aria-labelledby="calibration-title" hidden>
           <div class="panel-heading"><h2 id="calibration-title">Measure your throw</h2></div>
           <p class="calibration-instructions">Aim every dart at the inner bull and mark each landing once. Keep recording after the first ten to refine your profile.</p>
@@ -386,7 +584,7 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
           </details>
           </div>
 
-          <div class="section-rule"></div>
+          <div id="simulation-controls"><div class="section-rule"></div>
           <div class="field-group">
             <label for="count">Number of throws</label>
             <select id="count">
@@ -413,6 +611,7 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
             <p><strong>Expected points</strong> weight each field’s score by its landing probability. Every miss scores zero. The infinity setting uses numerical integration. Any dots shown there are a sample preview.</p>
             <p><strong>Hit density</strong> is brightest at the most likely landing position for the current model. The downward-tailed preset illustrates one possible throw pattern. Its 2:1 axis ratio and tail strength of 4 are adjustable.</p>
           </details>
+          </div>
         </section>
 
         <details class="panel method-notes">
@@ -802,10 +1001,36 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
           <div class="panel-heading rank-heading">
             <h2 id="rank-title">Top five targets</h2>
           </div>
-          <p class="rank-intro">Best point in each numbered wedge and bull area, ranked by expected points per dart.</p>
+          <p class="rank-intro">Five distinct wedges or bull areas. Each visit uses three independent darts aimed at the same spot.</p>
+          <div class="field-group">
+            <label for="rank-objective">Find targets for</label>
+            <select id="rank-objective">
+              <option value="mean">Highest mean visit score</option>
+              <option value="median">Highest median visit score</option>
+              <option value="threshold">Chance of reaching a visit score</option>
+            </select>
+          </div>
+          <div id="threshold-controls" class="field-group" hidden>
+            <label for="rank-threshold">Score at least (points per visit)</label>
+            <input id="rank-threshold" type="number" min="1" max="180" step="1" value="100" list="visit-milestones" required>
+            <datalist id="visit-milestones"><option value="100"></option><option value="140"></option><option value="180"></option></datalist>
+          </div>
           <button id="search" class="primary-button" type="button">Find best targets <span aria-hidden="true">→</span></button>
+          <button id="cancel-search" class="secondary-button" type="button" hidden>Cancel search</button>
           <p id="rank-status" class="rank-status" role="status" aria-live="polite">Choose a spread, then search the board.</p>
           <div id="rank-list" class="rank-list" aria-label="Top target recommendations"></div>
+          <div class="advanced-settings tolerance-controls">
+            <label class="switch-row" for="tolerance"><input id="tolerance" type="checkbox">
+              <span class="switch" aria-hidden="true"></span><strong>Show aim tolerance</strong>
+            </label>
+            <div class="field-group" id="tolerance-options" hidden>
+              <label id="tolerance-label" for="tolerance-loss">Maximum loss (points per visit)</label>
+              <input id="tolerance-loss" type="number" min="0" max="180" value="1" step="any">
+              <small class="field-help">Blue marks aim points within this loss of the best. Pale blue marks cells near the numerical cutoff. Orange shows where darts land.</small>
+              <output class="field-help" id="tolerance-distances" aria-live="polite"></output>
+            </div>
+            <small class="field-help" id="tolerance-status" role="status"></small>
+          </div>
         </section>
       </aside>
     </div>
@@ -1368,6 +1593,418 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 })(globalThis);
 
 </script>
+<script id="visit-source">
+// SPDX-License-Identifier: MPL-2.0
+(function (root) {
+  "use strict";
+
+  const FIELD_LABELS = ["Miss", "IB", "OB"];
+  for (let number = 1; number <= 20; number++) FIELD_LABELS.push("S" + number, "D" + number, "T" + number);
+  const GL4 = {
+    nodes: [-0.8611363115940526, -0.3399810435848563, 0.3399810435848563, 0.8611363115940526],
+    weights: [0.3478548451374538, 0.6521451548625461, 0.6521451548625461, 0.3478548451374538]
+  };
+  const GL8 = {
+    nodes: [-0.9602898564975363, -0.7966664774136267, -0.5255324099163290, -0.1834346424956498,
+      0.1834346424956498, 0.5255324099163290, 0.7966664774136267, 0.9602898564975363],
+    weights: [0.1012285362903763, 0.2223810344533745, 0.3137066458778873, 0.3626837833783620,
+      0.3626837833783620, 0.3137066458778873, 0.2223810344533745, 0.1012285362903763]
+  };
+
+  function radicalInverse(index, base) {
+    let value = 0;
+    let fraction = 1 / base;
+    while (index > 0) {
+      value += index % base * fraction;
+      index = Math.floor(index / base);
+      fraction /= base;
+    }
+    return value;
+  }
+
+  function offsets(model, count = 8192) {
+    if (!Number.isSafeInteger(count) || count < 1) throw new RangeError("Sample count must be a positive integer");
+    const snapshot = Object.freeze({ ...model });
+    const result = Array.from({ length: count }, (_, i) => root.DartsModel.sample(snapshot, radicalInverse(i + 1, 2), radicalInverse(i + 1, 3)));
+    Object.defineProperties(result, { model: { value: snapshot }, count: { value: count } });
+    return result;
+  }
+
+  function labelOf(field) {
+    if (field.group === "IB" || field.group === "OB") return field.group;
+    if (field.group === "miss" || field.score === 0) return "Miss";
+    return field.label;
+  }
+
+  function emptyFields() {
+    return new Map(FIELD_LABELS.map(label => [label, 0]));
+  }
+
+  function regionIntegral(model, x, y, inner, outer, start, end, rule) {
+    const radialHalf = (outer - inner) / 2;
+    const radialMiddle = (outer + inner) / 2;
+    const angularHalf = (end - start) / 2;
+    const angularMiddle = (end + start) / 2;
+    let probability = 0;
+    for (let i = 0; i < rule.nodes.length; i++) {
+      const theta = angularMiddle + angularHalf * rule.nodes[i];
+      const cosine = Math.cos(theta);
+      const sine = Math.sin(theta);
+      let radialProbability = 0;
+      for (let j = 0; j < rule.nodes.length; j++) {
+        const radius = radialMiddle + radialHalf * rule.nodes[j];
+        radialProbability += rule.weights[j] * radius * root.DartsModel.density(model, radius * cosine - x, radius * sine - y);
+      }
+      probability += rule.weights[i] * radialProbability;
+    }
+    return probability * radialHalf * angularHalf;
+  }
+
+  function axisBounds(inner, outer, start, end) {
+    const values = [inner * Math.cos(start), outer * Math.cos(start), inner * Math.cos(end), outer * Math.cos(end)];
+    for (let multiple = Math.ceil(start / Math.PI); multiple <= Math.floor(end / Math.PI); multiple++) {
+      values.push(inner * Math.cos(multiple * Math.PI), outer * Math.cos(multiple * Math.PI));
+    }
+    return { low: Math.min(...values), high: Math.max(...values) };
+  }
+
+  function integrateRegion(model, x, y, inner, outer, start, end, tolerance, depth, context) {
+    const localStart = start - model.angle * Math.PI / 180;
+    const localEnd = end - model.angle * Math.PI / 180;
+    const horizontal = axisBounds(inner, outer, localStart, localEnd);
+    const vertical = axisBounds(inner, outer, localStart - Math.PI / 2, localEnd - Math.PI / 2);
+    if (horizontal.high < context.left || horizontal.low > context.right || vertical.high < context.bottom || vertical.low > context.top) {
+      return { probability: 0, error: 0 };
+    }
+    // A wide scoring zone can contain a narrow density peak between all the
+    // quadrature nodes. Split by physical size before relying on an error test.
+    const cellTooLarge = Math.max(outer - inner, outer * (end - start)) > context.maxCell;
+    let fine;
+    let error;
+    if (!cellTooLarge || depth === 0) {
+      fine = regionIntegral(model, x, y, inner, outer, start, end, GL8);
+      const coarse = regionIntegral(model, x, y, inner, outer, start, end, GL4);
+      error = Math.abs(fine - coarse);
+      if (error <= tolerance || depth === 0) return { probability: fine, error };
+    }
+    const splitRadius = outer - inner > (end - start) * outer;
+    let first;
+    let second;
+    if (splitRadius) {
+      const middle = (inner + outer) / 2;
+      first = integrateRegion(model, x, y, inner, middle, start, end, tolerance / 2, depth - 1, context);
+      second = integrateRegion(model, x, y, middle, outer, start, end, tolerance / 2, depth - 1, context);
+    } else {
+      const middle = (start + end) / 2;
+      first = integrateRegion(model, x, y, inner, outer, start, middle, tolerance / 2, depth - 1, context);
+      second = integrateRegion(model, x, y, inner, outer, middle, end, tolerance / 2, depth - 1, context);
+    }
+    return { probability: first.probability + second.probability, error: first.error + second.error };
+  }
+
+  function integratedFields(model, x, y) {
+    const result = emptyFields();
+    const r = root.DartsModel.radii;
+    const centreX = model.cos * (x + model.meanX) + model.sin * (y + model.meanY);
+    const centreY = -model.sin * (x + model.meanX) + model.cos * (y + model.meanY);
+    const context = { maxCell: 4 * Math.min(model.sx, model.sy),
+      left: centreX - 10 * model.sx, right: centreX + 10 * model.sx,
+      bottom: centreY - 14 * model.sy, top: centreY + 14 * model.sy };
+    let total = 0;
+    let estimatedError = 0;
+    function add(label, inner, outer, start, end) {
+      const integral = integrateRegion(model, x, y, inner, outer, start, end, 2e-9, 16, context);
+      result.set(label, result.get(label) + integral.probability);
+      total += integral.probability;
+      estimatedError += integral.error;
+    }
+    add("IB", 0, r.ib, 0, 2 * Math.PI);
+    add("OB", r.ib, r.ob, 0, 2 * Math.PI);
+    root.DartsModel.sectors.forEach((number, i) => {
+      const middle = Math.PI / 2 - i * Math.PI / 10;
+      const start = middle - Math.PI / 20;
+      const end = middle + Math.PI / 20;
+      add("S" + number, r.ob, r.ti, start, end);
+      add("T" + number, r.ti, r.to, start, end);
+      add("S" + number, r.to, r.di, start, end);
+      add("D" + number, r.di, r.do, start, end);
+    });
+    // Broad-spread integration leaves the remaining probability outside the
+    // scoring board. It never conditions the distribution on hitting the board.
+    result.set("Miss", Math.max(0, 1 - total));
+    if (total > 1) for (const [label, probability] of result) result.set(label, probability / total);
+    result.method = "quadrature";
+    result.estimatedError = estimatedError;
+    return result;
+  }
+
+  function fields(samples, x, y, options = {}) {
+    if (!samples || !samples.length) throw new RangeError("At least one sample offset is required");
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError("Aim coordinates must be finite");
+    const model = samples.model;
+    if (model && (options.quadrature || model.radius >= 170 && Math.min(model.sx, model.sy) >= 15)) {
+      return integratedFields(model, x, y);
+    }
+    const result = emptyFields();
+    for (const point of samples) {
+      const label = labelOf(root.DartsModel.board(x + point.x, y + point.y));
+      result.set(label, result.get(label) + 1 / samples.length);
+    }
+    result.method = "halton";
+    result.sampleCount = samples.length;
+    result.estimatedError = null;
+    return result;
+  }
+
+  function scoreOf(label) {
+    if (label === "IB") return 50;
+    if (label === "OB") return 25;
+    if (label === "Miss") return 0;
+    return Number(label.slice(1)) * (label[0] === "T" ? 3 : label[0] === "D" ? 2 : 1);
+  }
+
+  function visitFromFields(probabilities) {
+    const one = new Float64Array(61);
+    for (const [label, probability] of probabilities) one[scoreOf(label)] += probability;
+    const support = [];
+    for (let score = 0; score <= 60; score++) if (one[score] > 0) support.push(score);
+    const two = new Float64Array(121);
+    for (const first of support) for (const second of support) two[first + second] += one[first] * one[second];
+    const pmf = new Float64Array(181);
+    for (let subtotal = 0; subtotal <= 120; subtotal++) {
+      if (two[subtotal] === 0) continue;
+      for (const score of support) pmf[subtotal + score] += two[subtotal] * one[score];
+    }
+    let cumulative = 0;
+    let median = null;
+    let mean = 0;
+    let ton = 0;
+    let ton40 = 0;
+    for (let score = 0; score <= 180; score++) {
+      cumulative += pmf[score];
+      if (median === null && cumulative >= 0.5 - 1e-14) median = score;
+      mean += score * pmf[score];
+      if (score >= 100) ton += pmf[score];
+      if (score >= 140) ton40 += pmf[score];
+    }
+    return { pmf, median, mean, ton, ton40, p180: pmf[180], method: probabilities.method,
+      sampleCount: probabilities.sampleCount ?? null, estimatedFieldError: probabilities.estimatedError };
+  }
+
+  function at(samples, x, y, options = {}) {
+    return visitFromFields(fields(samples, x, y, options));
+  }
+
+  function integratedAt(model, x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError("Aim coordinates must be finite");
+    return visitFromFields(integratedFields(model, x, y));
+  }
+
+  root.DartsVisit = { offsets, fields, at, integratedAt,
+    method: "Halton bases 2 and 3 estimate one-dart field probabilities from reusable landing offsets. Three independent darts use the exact discrete convolution of that estimated distribution. For R50 of at least 170 mm and both axis SDs of at least 15 mm, adaptive polar Gauss quadrature estimates field probabilities directly, preserving rare scoring events. integratedAt(model,x,y), or at/fields with {quadrature:true}, requests integration for other spreads. Regions split by physical size before error testing to resolve localized density peaks. Integration omits remote cells beyond 10 horizontal and 14 vertical local-axis SDs about the mean. Quadrature error estimates compare orders 4 and 8 and are not rigorous bounds. QMC zero frequencies do not prove zero probability, and repeated darts are assumed independent with unchanged aim and spread." };
+})(globalThis);
+
+</script>
+<script id="checkout-source">
+// SPDX-License-Identifier: MPL-2.0
+(function (root) {
+  "use strict";
+
+  const SAMPLE_COUNT = 8192;
+  const GRID_STEP_MM = 30;
+  const BOARD_RADIUS_MM = 170;
+  const AIM_RADIUS_MM = 185;
+  const FOLLOWUP_LIMIT = 12;
+  const attainableScores = [...new Set([0, ...Array.from({ length: 20 }, (_, index) => index + 1),
+    ...Array.from({ length: 20 }, (_, index) => 2 * (index + 1)),
+    ...Array.from({ length: 20 }, (_, index) => 3 * (index + 1)), 25, 50])];
+  // A visit ends on a double. Prepend any legal scoring dart to a shorter
+  // finish; including zero covers finishes in fewer than the available darts.
+  const finishable = [new Set(), new Set([50, ...Array.from({length: 20}, (_, i) => 2 * (i + 1))])];
+  for (let darts = 2; darts <= 3; darts++) {
+    const scores = new Set();
+    for (const left of finishable[darts - 1]) for (const hit of attainableScores) scores.add(left + hit);
+    finishable.push(scores);
+  }
+
+  function parseField(field) {
+    if (typeof field !== "string") throw new TypeError("Field must be a string token");
+    const token = field.trim().toUpperCase();
+    if (token === "MISS") return { score: 0, isDouble: false, token: "Miss" };
+    if (token === "IB" || token === "INNER BULL") return { score: 50, isDouble: true, token: "IB" };
+    if (token === "OB" || token === "OUTER BULL") return { score: 25, isDouble: false, token: "OB" };
+    const match = /^([SDT])(\d{1,2})$/.exec(token);
+    if (!match) throw new RangeError("Unknown field token: " + field);
+    const number = Number(match[2]);
+    if (number < 1 || number > 20) throw new RangeError("Field number must be from 1 to 20");
+    const multiplier = match[1] === "D" ? 2 : match[1] === "T" ? 3 : 1;
+    return { score: multiplier * number, isDouble: match[1] === "D", token: token };
+  }
+
+  function advance(remaining, darts, field, startOfVisit) {
+    if (!Number.isInteger(remaining) || remaining < 0 || !Number.isInteger(darts) || darts < 1 || darts > 3) {
+      throw new RangeError("Remaining score and darts must be valid integers");
+    }
+    if (!Number.isInteger(startOfVisit) || startOfVisit < 0) {
+      throw new RangeError("Start of visit must be a non-negative integer");
+    }
+
+    return afterHit(remaining, darts, parseField(field), startOfVisit);
+  }
+
+  function afterHit(remaining, darts, hit, startOfVisit) {
+    const left = remaining - hit.score;
+    if (hit.isDouble && left === 0) return { remaining: 0, darts: darts - 1, status: "checkout" };
+    if (left < 0 || left === 1 || left === 0) return { remaining: startOfVisit, darts: 0, status: "bust" };
+    const dartsLeft = darts - 1;
+    return { remaining: left, darts: dartsLeft, status: dartsLeft === 0 ? "end" : "playing" };
+  }
+
+  function makeCandidates(meanX = 0, meanY = 0) {
+    const points = new Map();
+    function add(x, y) {
+      if (Math.hypot(x, y) > AIM_RADIUS_MM) return;
+      const key = Math.round(x * 10) + ":" + Math.round(y * 10);
+      if (!points.has(key)) points.set(key, { x, y });
+    }
+    for (let y = -AIM_RADIUS_MM; y <= AIM_RADIUS_MM; y += GRID_STEP_MM) {
+      for (let x = -AIM_RADIUS_MM; x <= AIM_RADIUS_MM; x += GRID_STEP_MM) add(x, y);
+    }
+    const radii = [0, 11, 40, 60, 95, 103.4, 107.4, 120, 134.7, 150, 166, 170, 180];
+    for (let sector = 0; sector < 20; sector++) {
+      const center = Math.PI / 2 - sector * Math.PI / 10;
+      for (const radius of radii) {
+        add(radius * Math.cos(center), radius * Math.sin(center));
+      }
+      for (const offset of [-0.045, 0.045]) {
+        const angle = center + offset;
+        add(166 * Math.cos(angle), 166 * Math.sin(angle));
+        add(103.4 * Math.cos(angle), 103.4 * Math.sin(angle));
+      }
+    }
+    if (meanX !== 0 || meanY !== 0) {
+      for (const point of [...points.values()]) add(point.x - meanX, point.y - meanY);
+    }
+    return [...points.values()];
+  }
+
+  function distribution(aim, samples) {
+    const counts = new Map();
+    const fields = root.DartsVisit.fields(samples, aim.x, aim.y);
+    counts.method = fields.method;
+    counts.estimatedError = fields.estimatedError ?? null;
+    for (const [field, probability] of fields) {
+      if (probability <= 0) continue;
+      const hit = parseField(field);
+      counts.set(field, { probability, score: hit.score, isDouble: hit.isDouble });
+    }
+    return counts;
+  }
+
+  function labelAim(point, model) {
+    const physicalField = root.DartsModel.board(point.x, point.y);
+    const targetX = point.x + (model.meanX || 0);
+    const targetY = point.y + (model.meanY || 0);
+    const landingField = root.DartsModel.board(targetX, targetY);
+    return {
+      label: Math.hypot(point.x, point.y) > BOARD_RADIUS_MM ? "Outside board" : physicalField.label,
+      landingLabel: Math.hypot(targetX, targetY) > BOARD_RADIUS_MM ? "Outside board" : landingField.label
+    };
+  }
+
+  function plan(config, remaining, darts) {
+    if (!root.DartsModel || !root.DartsVisit) throw new Error("DartsModel and DartsVisit must be loaded before DartsCheckout");
+    if (!Number.isInteger(remaining) || remaining < 2) throw new RangeError("Checkout score must be at least 2");
+    if (!Number.isInteger(darts) || darts < 1 || darts > 3) throw new RangeError("Darts must be from 1 to 3");
+    const model = root.DartsModel.make(config || { kind: "circular", radius: 25 });
+    const candidates = makeCandidates(model.meanX || 0, model.meanY || 0);
+    if (!finishable[darts].has(remaining)) {
+      return { aim: null, probability: 0, followups: [],
+        approximation: { method: "No probability evaluation for mathematically impossible totals",
+          samplesPerAim: null, candidateAims: candidates.length,
+          nominalGridSpacingMm: GRID_STEP_MM, aimSearchRadiusMm: AIM_RADIUS_MM,
+          probabilityResolution: null,
+          note: "No legal double-out checkout sequence exists within the requested darts." } };
+    }
+    const actionCache = new Map();
+    const memo = new Map();
+    const initialRemaining = remaining;
+    const samples = root.DartsVisit.offsets(model, SAMPLE_COUNT);
+
+    function outcomesFor(point) {
+      const key = point.x.toFixed(1) + ":" + point.y.toFixed(1);
+      if (!actionCache.has(key)) actionCache.set(key, distribution(point, samples));
+      return actionCache.get(key);
+    }
+
+    function solve(score, dartsLeft) {
+      if (!finishable[dartsLeft].has(score)) {
+        return { probability: 0, aim: null, branches: [] };
+      }
+      const key = score + ":" + dartsLeft;
+      if (memo.has(key)) return memo.get(key);
+      let best = { probability: -1, aim: null, branches: [] };
+      for (const point of candidates) {
+        const outcomes = outcomesFor(point);
+        let probability = 0;
+        for (const outcome of outcomes.values()) {
+          const next = afterHit(score, dartsLeft, outcome, initialRemaining);
+          if (next.status === "checkout") probability += outcome.probability;
+          else if (next.status === "playing") probability += outcome.probability * solve(next.remaining, next.darts).probability;
+        }
+        if (probability > best.probability) best = { probability, aim: point, branches: outcomes };
+      }
+      memo.set(key, best);
+      return best;
+    }
+
+    const best = solve(remaining, darts);
+    if (!best.aim || best.probability <= 0) {
+      return { aim: null, probability: 0, followups: [], approximation: {
+        method: "Halton quasi-Monte Carlo with empirical field probabilities",
+        samplesPerAim: SAMPLE_COUNT, candidateAims: candidates.length,
+        nominalGridSpacingMm: GRID_STEP_MM, aimSearchRadiusMm: AIM_RADIUS_MM,
+        probabilityResolution: 1 / SAMPLE_COUNT,
+        note: "No legal checkout outcome appeared in the sampled aim candidates. Increase sampling for very low-probability spreads."
+      } };
+    }
+    const followups = [];
+    for (const [field, outcome] of best.branches) {
+      const next = advance(remaining, darts, field, initialRemaining);
+      if (next.status === "checkout" || next.status === "bust" || next.status === "end") {
+        followups.push({ field, probability: outcome.probability, remaining: next.remaining, status: next.status });
+      } else {
+        const continuation = solve(next.remaining, next.darts);
+        followups.push({ field, probability: outcome.probability, remaining: next.remaining,
+          status: next.status, aim: continuation.probability > 0 && continuation.aim
+            ? { ...continuation.aim, ...labelAim(continuation.aim, model) } : null,
+          checkoutProbability: continuation.probability });
+      }
+    }
+    followups.sort((a, b) => b.probability - a.probability || a.field.localeCompare(b.field));
+    return {
+      aim: { ...best.aim, ...labelAim(best.aim, model) },
+      probability: best.probability,
+      followups: followups.slice(0, FOLLOWUP_LIMIT),
+      approximation: {
+        method: best.branches.method,
+        samplesPerAim: best.branches.method === "halton" ? SAMPLE_COUNT : null,
+        candidateAims: candidates.length,
+        nominalGridSpacingMm: GRID_STEP_MM,
+        aimSearchRadiusMm: AIM_RADIUS_MM,
+        maximumAimRadiusMm: AIM_RADIUS_MM,
+        outsideSearchLimit: "Aims beyond 185 mm from the board center are excluded.",
+        probabilityResolution: best.branches.method === "halton" ? 1 / SAMPLE_COUNT : null,
+        estimatedFieldIntegrationError: best.branches.estimatedError,
+        note: "Aim search uses a 30 mm grid and scoring-field centers, with additional points near triple and double targets. Halton field probabilities have finite sample error. Quadrature error estimates are not rigorous bounds."
+      }
+    };
+  }
+
+  root.DartsCheckout = { plan, advance };
+})(globalThis);
+
+</script>
 <script type="application/json" id="preset-data">{"circular:mean:2":[{"x":6.331423951591816e-15,"y":103.384375,"group":"20","label":"T20","expected":59.25904780771359},{"x":-31.905482218369517,"y":-98.3392437849189,"group":"19","label":"T19","expected":56.29609735040272},{"x":60.839495087041726,"y":83.58985721836957,"group":"18","label":"T18","expected":53.33314502940865},{"x":31.905482218369567,"y":-98.33924378491888,"group":"17","label":"T17","expected":50.37019236614981},{"x":0,"y":0,"group":"IB","label":"Inner bull","expected":49.97691290248737}],"circular:mean:5":[{"x":-0.13281249999999367,"y":103.3140625,"group":"20","label":"T20","expected":46.15358095316178},{"x":-31.936732218369517,"y":-98.2533062849189,"group":"19","label":"T19","expected":43.84655783737149},{"x":0,"y":0,"group":"IB","label":"Inner bull","expected":41.8133887298135},{"x":60.75,"y":83.5625,"group":"18","label":"T18","expected":41.53813384038591},{"x":31.796107218369567,"y":-98.30018128491888,"group":"17","label":"T17","expected":39.230477609941154}],"circular:mean:10":[{"x":-0.53125,"y":103.3671875,"group":"20","label":"T20","expected":32.85774292905048},{"x":-32.538294718369514,"y":-98.0658062849189,"group":"19","label":"T19","expected":31.42901229452392},{"x":61.109375,"y":83.375,"group":"18","label":"T18","expected":29.548491235527635},{"x":-0.1796875,"y":-0.0390625,"group":"IB","label":"Inner bull","expected":28.58427122114186},{"x":31.796875,"y":-98.359375,"group":"17","label":"T17","expected":27.91346683412259}],"circular:mean:15":[{"x":-1.125,"y":104.5,"group":"20","label":"T20","expected":24.776293535165188},{"x":-33.5,"y":-98.625,"group":"19","label":"T19","expected":24.193321445344473},{"x":62.25,"y":84,"group":"18","label":"T18","expected":22.226498533100045},{"x":-84.25,"y":-60.5,"group":"16","label":"T16","expected":21.320902316495726},{"x":-0.625,"y":-0.125,"group":"IB","label":"Inner bull","expected":21.27747461521403}],"circular:mean:20":[{"x":-35.125,"y":-100,"group":"19","label":"T19","expected":19.78871241448842},{"x":-2,"y":106.875,"group":"20","label":"T20","expected":19.78762569934123},{"x":-85.125,"y":-60.875,"group":"16","label":"T16","expected":18.0739587728498},{"x":64.25,"y":85.625,"group":"18","label":"T18","expected":17.716119311403677},{"x":-46.75,"y":-91.75,"group":"7","label":"T7","expected":17.579015461389247}],"circular:mean:30":[{"x":-39.625,"y":-99.875,"group":"19","label":"S19","expected":15.675302799819256},{"x":-46.75,"y":-91.75,"group":"7","label":"T7","expected":15.433176548912288},{"x":-82.875,"y":-63.125,"group":"16","label":"T16","expected":15.042803286374058},{"x":-3.75,"y":111.625,"group":"20","label":"S20","expected":14.988669941154134},{"x":-100.625,"y":27.875,"group":"14","label":"T14","expected":14.954839914851934}],"circular:mean:40":[{"x":-49.625,"y":-83.25,"group":"7","label":"S7","expected":14.150304897135172},{"x":-44.5,"y":-87.375,"group":"19","label":"S19","expected":14.132307757990683},{"x":-67.125,"y":-67.125,"group":"16","label":"S16","expected":14.034925394375147},{"x":-94.5,"y":25.125,"group":"14","label":"S14","expected":13.611906153512521},{"x":-81.5,"y":-41.5,"group":"8","label":"S8","expected":13.57275354249926}],"circular:mean:60":[{"x":-48.375,"y":-38.75,"group":"16","label":"S16","expected":12.850898591062565},{"x":-44.75,"y":-44.875,"group":"7","label":"S7","expected":12.843289287708108},{"x":-53,"y":-27,"group":"8","label":"S8","expected":12.832932455781066},{"x":-56.875,"y":-9,"group":"11","label":"S11","expected":12.763176343498856},{"x":-28,"y":-55,"group":"19","label":"S19","expected":12.71497449872837}],"circular:mean:80":[{"x":-26.375,"y":-9.875,"group":"8","label":"S8","expected":12.026966589108754},{"x":-25.5,"y":-13,"group":"16","label":"S16","expected":12.025062235357462},{"x":-26.125,"y":-4.125,"group":"11","label":"S11","expected":12.021408981906976},{"x":-19,"y":-19.125,"group":"7","label":"S7","expected":11.999162920723093},{"x":-15,"y":-5.25,"group":"OB","label":"Outer bull","expected":11.996320970166435}],"circular:mean:120":[{"x":-10.5,"y":-2.625,"group":"OB","label":"Outer bull","expected":9.49079510184876},{"x":-6,"y":-2,"group":"IB","label":"Inner bull","expected":9.486581124160663},{"x":-15,"y":-5.375,"group":"8","label":"S8","expected":9.485100324405188},{"x":-15.75,"y":-2.375,"group":"11","label":"S11","expected":9.484891664385636},{"x":-14.125,"y":-7.375,"group":"16","label":"S16","expected":9.483655120765368}],"circular:mean:200":[{"x":-6.875,"y":-1.625,"group":"OB","label":"Outer bull","expected":5.020483310512496},{"x":-6.125,"y":-1.625,"group":"IB","label":"Inner bull","expected":5.020448053575361},{"x":-14.875,"y":-5.625,"group":"8","label":"S8","expected":5.015148433844055},{"x":-15.875,"y":-1.625,"group":"11","label":"S11","expected":5.015050636035043},{"x":-13.625,"y":-8.25,"group":"16","label":"S16","expected":5.01454317670379}],"circular:mean:400":[{"x":-5.875,"y":-1.375,"group":"IB","label":"Inner bull","expected":1.5069925189792226},{"x":-6.25,"y":-1.375,"group":"OB","label":"Outer bull","expected":1.5069914623435081},{"x":-14.875,"y":-5.625,"group":"8","label":"S8","expected":1.5063809491609381},{"x":-15.875,"y":-1.375,"group":"11","label":"S11","expected":1.506375241073302},{"x":-13.375,"y":-8.625,"group":"16","label":"S16","expected":1.5063217401942774}],"circular:mean:800":[{"x":-5.625,"y":-1.25,"group":"IB","label":"Inner bull","expected":0.395143435380628},{"x":-6.25,"y":-1.25,"group":"OB","label":"Outer bull","expected":0.39514326338983097},{"x":-14.875,"y":-5.625,"group":"8","label":"S8","expected":0.39509940166705937},{"x":-15.875,"y":-1.25,"group":"11","label":"S11","expected":0.39509906508532916},{"x":-13.375,"y":-8.625,"group":"16","label":"S16","expected":0.39509543330300584}],"elliptical:mean:2":[{"x":-10.3125,"y":102.875,"group":"20","label":"T20","expected":56.77772935099797},{"x":-42.6015625,"y":-94.203125,"group":"19","label":"T19","expected":54.61856240042218},{"x":68.8046875,"y":77.1484375,"group":"18","label":"T18","expected":52.79226187877374},{"x":0,"y":0,"group":"IB","label":"Inner bull","expected":49.83166154481685},{"x":42.484375,"y":-94.2578125,"group":"17","label":"T17","expected":48.865698802441514}],"elliptical:mean:5":[{"x":0,"y":0.0234375,"group":"IB","label":"Inner bull","expected":41.298568420771154},{"x":-5.7265625,"y":103.203125,"group":"20","label":"T20","expected":40.57183434869916},{"x":-37.90625,"y":-96.171875,"group":"19","label":"T19","expected":39.371267503964745},{"x":64.8203125,"y":80.53125,"group":"18","label":"T18","expected":39.23672845455759},{"x":-86.33204471836956,"y":-56.79262008704174,"group":"16","label":"T16","expected":37.798512928846975}],"elliptical:mean:10":[{"x":-0.25781249999999367,"y":103.3609375,"group":"20","label":"T20","expected":30.74834753702628},{"x":-31.796875,"y":-98.4453125,"group":"19","label":"T19","expected":29.471023909458918},{"x":-0.1484375,"y":0.15625,"group":"IB","label":"Inner bull","expected":28.42457394721252},{"x":60.78125,"y":83.9609375,"group":"18","label":"T18","expected":28.423736760642242},{"x":-84.109375,"y":-60.1640625,"group":"16","label":"T16","expected":26.891045403720838}],"elliptical:mean:15":[{"x":-0.625,"y":105.125,"group":"20","label":"T20","expected":25.841241470830003},{"x":-32.5,"y":-99.875,"group":"19","label":"T19","expected":24.51909513136015},{"x":61.875,"y":84.875,"group":"18","label":"T18","expected":22.208479036602288},{"x":31.625,"y":-100.625,"group":"17","label":"T17","expected":21.632109747385275},{"x":-0.5,"y":0.25,"group":"IB","label":"Inner bull","expected":21.509913825846688}],"elliptical:mean:20":[{"x":-1,"y":110.625,"group":"20","label":"S20","expected":22.15596118897556},{"x":-34.375,"y":-103.375,"group":"19","label":"S19","expected":21.023252646240365},{"x":-99.5,"y":23.625,"group":"14","label":"T14","expected":18.34137074990355},{"x":33,"y":-105.25,"group":"17","label":"S17","expected":18.222740742860392},{"x":-100.25,"y":15.875,"group":"11","label":"T11","expected":18.153956261461385}],"elliptical:mean:30":[{"x":-2,"y":114.125,"group":"20","label":"S20","expected":16.912969629263497},{"x":-38.375,"y":-103.875,"group":"19","label":"S19","expected":16.673306652288733},{"x":-45.75,"y":-89.75,"group":"7","label":"T7","expected":15.83799142955339},{"x":-98.375,"y":19.25,"group":"14","label":"T14","expected":15.406859612037653},{"x":-98.375,"y":15.5,"group":"11","label":"T11","expected":15.395266488893986}],"elliptical:mean:40":[{"x":-42,"y":-87.625,"group":"19","label":"S19","expected":14.299843544436195},{"x":-43.75,"y":-85.75,"group":"7","label":"S7","expected":14.289527595238981},{"x":-94.75,"y":-0.625,"group":"11","label":"S11","expected":14.234922042520207},{"x":-93.5,"y":-14.875,"group":"8","label":"S8","expected":14.206058710160978},{"x":-94.625,"y":15,"group":"14","label":"S14","expected":14.181378510092136}],"elliptical:mean:60":[{"x":-67.875,"y":-20.375,"group":"8","label":"S8","expected":12.90650658193916},{"x":-71.375,"y":-11.25,"group":"11","label":"S11","expected":12.891798213161858},{"x":-60.25,"y":-30.75,"group":"16","label":"S16","expected":12.887137962622218},{"x":-44.625,"y":-44.75,"group":"7","label":"S7","expected":12.769037467103173},{"x":-75.625,"y":12,"group":"14","label":"S14","expected":12.697231634144337}],"elliptical:mean:80":[{"x":-39.25,"y":-8.5,"group":"8","label":"S8","expected":11.833624532998178},{"x":-38.875,"y":-6.125,"group":"11","label":"S11","expected":11.832407138238429},{"x":-35.25,"y":-18,"group":"16","label":"S16","expected":11.807228854085729},{"x":-36.25,"y":5.75,"group":"14","label":"S14","expected":11.789946410871531},{"x":-25.5,"y":13,"group":"9","label":"S9","expected":11.71645867195355}],"elliptical:mean:120":[{"x":-16.5,"y":-2.125,"group":"11","label":"S11","expected":9.212321331734406},{"x":-16.5,"y":-2.625,"group":"8","label":"S8","expected":9.212290853481505},{"x":-15.75,"y":-2.125,"group":"OB","label":"Outer bull","expected":9.212211898362998},{"x":-16.25,"y":2.625,"group":"14","label":"S14","expected":9.20886962381241},{"x":-14.625,"y":-7.5,"group":"16","label":"S16","expected":9.207162747814277}],"elliptical:mean:200":[{"x":-8.125,"y":-1.375,"group":"OB","label":"Outer bull","expected":5.115657274192709},{"x":-6.125,"y":-1.375,"group":"IB","label":"Inner bull","expected":5.115197214699106},{"x":-11.75,"y":-10.75,"group":"16","label":"S16","expected":5.11067174761661},{"x":-11.125,"y":-11.375,"group":"7","label":"S7","expected":5.110620556677213},{"x":-14.875,"y":-5.625,"group":"8","label":"S8","expected":5.109979312470794}],"elliptical:mean:400":[{"x":-6.125,"y":-1.25,"group":"IB","label":"Inner bull","expected":1.6121249523594425},{"x":-6.25,"y":-1.25,"group":"OB","label":"Outer bull","expected":1.612124622998927},{"x":-8.625,"y":-13.375,"group":"7","label":"S7","expected":1.6115042787449319},{"x":-6.25,"y":-14.625,"group":"19","label":"S19","expected":1.6114720571057315},{"x":-11.25,"y":-11.25,"group":"16","label":"S16","expected":1.611408549661195}],"elliptical:mean:800":[{"x":-5.625,"y":-1.25,"group":"IB","label":"Inner bull","expected":0.4294661712964519},{"x":-6,"y":-2.125,"group":"OB","label":"Outer bull","expected":0.4294658887445727},{"x":-8.625,"y":-13.375,"group":"7","label":"S7","expected":0.4294207805805174},{"x":-6,"y":-14.75,"group":"19","label":"S19","expected":0.4294203806386429},{"x":-11.25,"y":-11.25,"group":"16","label":"S16","expected":0.42941060105287454}],"skew:mean:2":[{"x":-11.640625,"y":103.015625,"group":"20","label":"T20","expected":57.425419723214326},{"x":-42.6640625,"y":-93.8125,"group":"19","label":"T19","expected":55.02827395856353},{"x":68.37074508704173,"y":78.07423221836957,"group":"18","label":"T18","expected":52.926658837715955},{"x":0,"y":1.484375,"group":"IB","label":"Inner bull","expected":49.882505368929344},{"x":42.5625,"y":-93.859375,"group":"17","label":"T17","expected":49.233783725861045}],"skew:mean:5":[{"x":-5.281249999999994,"y":100.9703125,"group":"20","label":"T20","expected":42.0655907423476},{"x":-0.0078125,"y":-1.265625,"group":"IB","label":"Inner bull","expected":41.907087699313394},{"x":-38.717982218369514,"y":-97.8861187849189,"group":"19","label":"T19","expected":40.68989719421473},{"x":63.1875,"y":80.1640625,"group":"18","label":"T18","expected":40.028995388805384},{"x":-87.4140625,"y":-56.046875,"group":"16","label":"T16","expected":38.33400011898219}],"skew:mean:10":[{"x":-0.2734375,"y":97.4453125,"group":"20","label":"S20","expected":31.729344308759337},{"x":-33.234375,"y":-103.375,"group":"19","label":"S19","expected":30.551486327300868},{"x":-0.1640625,"y":-3.3125,"group":"IB","label":"Inner bull","expected":29.004294916244152},{"x":58.9921875,"y":80.3828125,"group":"18","label":"T18","expected":28.871343627895836},{"x":-0.21875,"y":-6.3515625,"group":"OB","label":"Outer bull","expected":28.502218593567086}],"skew:mean:15":[{"x":-0.625,"y":95.375,"group":"20","label":"S20","expected":26.072527913649807},{"x":-33.875,"y":-107.125,"group":"19","label":"S19","expected":25.631852029335654},{"x":33.125,"y":-107.625,"group":"17","label":"S17","expected":22.718868326487453},{"x":60.125,"y":78,"group":"18","label":"S18","expected":22.51420781215197},{"x":-0.625,"y":-6.75,"group":"OB","label":"Outer bull","expected":22.117491700532447}],"skew:mean:20":[{"x":-35.375,"y":-111.125,"group":"19","label":"S19","expected":21.94862083080885},{"x":-1,"y":97,"group":"20","label":"S20","expected":21.748514706397515},{"x":34,"y":-112.25,"group":"17","label":"S17","expected":19.167274841906643},{"x":-99.375,"y":19.375,"group":"14","label":"T14","expected":18.92826264115619},{"x":-99.75,"y":15.75,"group":"11","label":"T11","expected":18.85955672871605}],"skew:mean:30":[{"x":-1.875,"y":119.875,"group":"20","label":"S20","expected":17.415652094680457},{"x":-38.25,"y":-114.75,"group":"19","label":"S19","expected":16.636122569786824},{"x":-98.625,"y":9.375,"group":"11","label":"S11","expected":15.969882121764986},{"x":-97.75,"y":15.5,"group":"14","label":"S14","expected":15.901042034530136},{"x":-46.75,"y":-91.75,"group":"7","label":"T7","expected":15.21805085724028}],"skew:mean:40":[{"x":-3.125,"y":101.25,"group":"20","label":"T20","expected":14.56108493954689},{"x":-96.875,"y":1,"group":"11","label":"S11","expected":14.544728936657538},{"x":-94.625,"y":15,"group":"14","label":"S14","expected":14.402414734323857},{"x":-94.625,"y":-15,"group":"8","label":"S8","expected":14.340817775068281},{"x":-13,"y":82,"group":"5","label":"S5","expected":13.89018098422156}],"skew:mean:60":[{"x":-78.75,"y":-3,"group":"11","label":"S11","expected":12.875131339916734},{"x":-78.5,"y":-12.5,"group":"8","label":"S8","expected":12.852075560043744},{"x":-75.75,"y":12,"group":"14","label":"S14","expected":12.814832743219943},{"x":-64.75,"y":-33,"group":"16","label":"S16","expected":12.6402002331827},{"x":-11,"y":48.125,"group":"5","label":"S5","expected":12.585715669932979}],"skew:mean:80":[{"x":-36.25,"y":5.5,"group":"11","label":"S11","expected":11.903401988769106},{"x":-36.125,"y":5.75,"group":"14","label":"S14","expected":11.90339092185206},{"x":-27.375,"y":14,"group":"9","label":"S9","expected":11.88709968959771},{"x":-42.5,"y":-6.75,"group":"8","label":"S8","expected":11.877214433062706},{"x":-19.125,"y":19.125,"group":"12","label":"S12","expected":11.851287026538786}],"skew:mean:120":[{"x":-16,"y":-26.625,"group":"7","label":"S7","expected":9.574106185043547},{"x":-14,"y":-27.5,"group":"19","label":"S19","expected":9.57303755320892},{"x":-21,"y":-21,"group":"16","label":"S16","expected":9.560807344981713},{"x":-4,"y":-25.625,"group":"3","label":"S3","expected":9.543209156455665},{"x":-8.75,"y":-13.25,"group":"OB","label":"Outer bull","expected":9.529788835839197}],"skew:mean:200":[{"x":-8.25,"y":-94,"group":"3","label":"S3","expected":5.49840639497266},{"x":-14.875,"y":-93.875,"group":"19","label":"S19","expected":5.4931455215051495},{"x":14,"y":-88.375,"group":"17","label":"S17","expected":5.438682906958049},{"x":-34.5,"y":-67.625,"group":"7","label":"S7","expected":5.373931554809605},{"x":26,"y":-51,"group":"2","label":"S2","expected":5.259623381953228}],"skew:mean:400":[{"x":0,"y":-170,"group":"3","label":"D3","expected":1.7470144953792668},{"x":-26.625,"y":-167.875,"group":"19","label":"D19","expected":1.7398532936216307},{"x":26.5,"y":-167.25,"group":"17","label":"D17","expected":1.730298509117181},{"x":-72,"y":-141.25,"group":"7","label":"S7","expected":1.6622791485775688},{"x":66,"y":-129.5,"group":"2","label":"S2","expected":1.6398684607552516}],"skew:mean:800":[{"x":0,"y":-170,"group":"3","label":"D3","expected":0.43977108483637306},{"x":-26.625,"y":-167.875,"group":"19","label":"D19","expected":0.4389724570024124},{"x":26.625,"y":-167.875,"group":"17","label":"D17","expected":0.43836936855750874},{"x":-77.25,"y":-151.375,"group":"7","label":"D7","expected":0.43127288807161046},{"x":77.25,"y":-151.375,"group":"2","label":"D2","expected":0.42955688786969964}],"skew:mode:2":[{"x":-10.4375,"y":104.4375,"group":"20","label":"T20","expected":57.419241038059525},{"x":-42.65625,"y":-92.5234375,"group":"19","label":"T19","expected":55.02827224866879},{"x":68.3671875,"y":79.3671875,"group":"18","label":"T18","expected":52.926657839097444},{"x":0,"y":2.7734375,"group":"IB","label":"Inner bull","expected":49.882505695981095},{"x":42.5703125,"y":-92.5625,"group":"17","label":"T17","expected":49.23378617092659}],"skew:mode:5":[{"x":-5.265625,"y":104.203125,"group":"20","label":"T20","expected":42.06559184934872},{"x":-0.0078125,"y":1.9609375,"group":"IB","label":"Inner bull","expected":41.9070883495456},{"x":-38.725794718369514,"y":-94.6517437849189,"group":"19","label":"T19","expected":40.689898075688255},{"x":63.1796875,"y":83.3984375,"group":"18","label":"T18","expected":40.02899408634565},{"x":-87.4140625,"y":-52.8125,"group":"16","label":"T16","expected":38.33399863922445}],"skew:mode:10":[{"x":-0.2734375,"y":103.90625,"group":"20","label":"T20","expected":31.72934440674302},{"x":-33.233607218369514,"y":-96.9173687849189,"group":"19","label":"T19","expected":30.551485730598934},{"x":-0.1640625,"y":3.1484375,"group":"IB","label":"Inner bull","expected":29.004294984806304},{"x":58.9921875,"y":86.84375,"group":"18","label":"T18","expected":28.8713436338402},{"x":-0.125,"y":6.3515625,"group":"OB","label":"Outer bull","expected":28.50013556746061}],"skew:mode:15":[{"x":-0.625,"y":105.125,"group":"20","label":"T20","expected":26.072567963345882},{"x":-33.875,"y":-97.375,"group":"19","label":"T19","expected":25.63186567676075},{"x":33.125,"y":-97.875,"group":"17","label":"T17","expected":22.718871222859647},{"x":60.125,"y":87.625,"group":"18","label":"T18","expected":22.514155125936835},{"x":-0.625,"y":3,"group":"IB","label":"Inner bull","expected":22.117534088454235}],"skew:mode:20":[{"x":-35.375,"y":-98.125,"group":"19","label":"T19","expected":21.94861540582126},{"x":-1,"y":109.875,"group":"20","label":"S20","expected":21.748525262864753},{"x":34,"y":-99.375,"group":"17","label":"T17","expected":19.167257313333415},{"x":-99.375,"y":32.25,"group":"14","label":"T14","expected":18.92824968046587},{"x":-44.75,"y":-87.75,"group":"7","label":"S7","expected":18.89849290295167}],"skew:mode:30":[{"x":-1.875,"y":139.25,"group":"20","label":"S20","expected":17.415652110233193},{"x":-38.25,"y":-95.375,"group":"19","label":"T19","expected":16.636121865181597},{"x":-43,"y":-84.375,"group":"7","label":"S7","expected":16.12496231958064},{"x":-98.625,"y":28.75,"group":"14","label":"T14","expected":15.96988074139317},{"x":-98.5,"y":15.5,"group":"11","label":"T11","expected":15.668052816600643}],"skew:mode:40":[{"x":-3.125,"y":127,"group":"20","label":"S20","expected":14.56108332716455},{"x":-96.875,"y":26.875,"group":"14","label":"T14","expected":14.544730375631078},{"x":-96.375,"y":15.25,"group":"11","label":"S11","expected":14.437563276482324},{"x":-91.75,"y":46.75,"group":"9","label":"T9","expected":14.262124367321238},{"x":-44.125,"y":-70.625,"group":"7","label":"S7","expected":13.823029174177133}],"skew:mode:60":[{"x":-78.75,"y":35.75,"group":"14","label":"S14","expected":12.875131310650897},{"x":-77.5,"y":39.5,"group":"9","label":"S9","expected":12.870935550244406},{"x":-75.875,"y":12,"group":"11","label":"S11","expected":12.736941562910475},{"x":-58.75,"y":58.75,"group":"12","label":"S12","expected":12.648109983324277},{"x":-11,"y":86.875,"group":"20","label":"S20","expected":12.585715789451413}],"skew:mode:80":[{"x":-36.25,"y":57.125,"group":"12","label":"S12","expected":11.9034013963127},{"x":-31,"y":60.875,"group":"5","label":"S5","expected":11.899127985089805},{"x":-47,"y":46.875,"group":"9","label":"S9","expected":11.878312885197884},{"x":-11,"y":69.5,"group":"20","label":"S20","expected":11.811669284396787},{"x":-55,"y":28,"group":"14","label":"S14","expected":11.744478695118723}],"skew:mode:120":[{"x":-16,"y":50.875,"group":"5","label":"S5","expected":9.574105730515567},{"x":-8.125,"y":51.625,"group":"20","label":"S20","expected":9.560783980667406},{"x":-24,"y":47,"group":"12","label":"S12","expected":9.557637376294757},{"x":-32.125,"y":32,"group":"9","label":"S9","expected":9.457418031831951},{"x":8,"y":50.5,"group":"1","label":"S1","expected":9.45129052827665}],"skew:mode:200":[{"x":-8.25,"y":35.25,"group":"5","label":"S5","expected":5.498406530580958},{"x":-6,"y":38,"group":"20","label":"S20","expected":5.497373752250171},{"x":-14.75,"y":28.875,"group":"12","label":"S12","expected":5.490898032273091},{"x":5,"y":31.5,"group":"1","label":"S1","expected":5.47677879767242},{"x":-5.25,"y":15,"group":"OB","label":"Outer bull","expected":5.471056591048562}],"skew:mode:400":[{"x":-6.125,"y":18.5,"group":"5","label":"S5","expected":1.774453091819837},{"x":-5.25,"y":15,"group":"OB","label":"Outer bull","expected":1.774365051718553},{"x":-8,"y":15.625,"group":"12","label":"S12","expected":1.7743487492931984},{"x":-3,"y":19,"group":"20","label":"S20","expected":1.774309795883511},{"x":-11.375,"y":11.25,"group":"9","label":"S9","expected":1.7737187927558662}],"skew:mode:800":[{"x":-5.625,"y":8.875,"group":"OB","label":"Outer bull","expected":0.476304359686335},{"x":-4,"y":4.875,"group":"IB","label":"Inner bull","expected":0.4762943412151601},{"x":-6,"y":14.75,"group":"5","label":"S5","expected":0.4762889970054643},{"x":-7.625,"y":14,"group":"12","label":"S12","expected":0.4762885677406897},{"x":-2.5,"y":15.875,"group":"20","label":"S20","expected":0.4762717332053836}]}</script>
 <script type="text/plain" id="rank-source">
 // SPDX-License-Identifier: MPL-2.0
@@ -1514,6 +2151,10 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
     const model = root.DartsModel.make(config);
     const step = options.step || 1;
     const map = scoreMap(model, step);
+    return meanResults(model, map, step, options.count || 5);
+  }
+
+  function meanResults(model, map, step, count) {
     const best = new Map();
     for (let y = -map.extent; y <= map.extent; y++) {
       for (let x = -map.extent; x <= map.extent; x++) {
@@ -1556,7 +2197,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
       return winner;
     });
     refined.sort((a, b) => b.expected - a.expected);
-    return refined.slice(0, options.count || 5);
+    return refined.slice(0, count);
   }
 
   function bedCenter(candidate) {
@@ -1610,7 +2251,206 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
     return best;
   }
 
-  root.DartsRank = { search };
+  function meanMap(config, results) {
+    const model = root.DartsModel.make(config);
+    return visitMeanMap(scoreMap(model, 1), results);
+  }
+
+  function visitMeanMap(grid, results) {
+    const width = grid.extent * 2 + 1;
+    const values = new Float32Array(width * width).fill(NaN);
+    let maximum = 0;
+    for (let y = -grid.extent; y <= grid.extent; y++) {
+      for (let x = -grid.extent; x <= grid.extent; x++) {
+        if (root.DartsModel.board(x, y).group === "miss") continue;
+        const index = ((y + grid.length) % grid.length) * grid.length + (x + grid.length) % grid.length;
+        const value = Math.max(0, Math.min(180, 3 * grid.real[index]));
+        values[(y + grid.extent) * width + x + grid.extent] = value;
+        maximum = Math.max(maximum, value);
+      }
+    }
+    return { step: 1, extent: grid.extent, values,
+      best: results?.length ? 3 * results[0].expected : maximum };
+  }
+
+  function objectiveValue(visit, objective, threshold) {
+    if (objective === "median") return visit.median;
+    if (threshold <= 0) return 1;
+    let probability = 0;
+    for (let score = Math.ceil(threshold); score <= 180; score++) probability += visit.pmf[score];
+    return Math.max(0, Math.min(1, probability));
+  }
+
+  function uncertainty(visit, objective, threshold) {
+    if (objective === "threshold" && threshold <= 0) return { error: 0, uncertain: false };
+    const integrated = visit.method === "quadrature";
+    const fieldError = visit.estimatedFieldError || 0;
+    const count = visit.sampleCount || 1;
+    const cdfError = Math.min(0.5, integrated ? 3 * fieldError : 3 / Math.sqrt(count));
+    if (objective === "median") {
+      let cumulative = 0;
+      let lower = null;
+      let upper = 180;
+      for (let score = 0; score <= 180; score++) {
+        cumulative += visit.pmf[score];
+        if (lower === null && cumulative >= 0.5 - cdfError) lower = score;
+        if (cumulative >= 0.5 + cdfError) { upper = score; break; }
+      }
+      const error = Math.max(visit.median - (lower ?? 0), upper - visit.median);
+      return { error, uncertain: error > 0 };
+    }
+    const probability = objectiveValue(visit, objective, threshold);
+    if (!integrated) {
+      return { error: Math.min(1, 3 * Math.sqrt((probability * (1 - probability) + 1 / count) / count)), uncertain: false };
+    }
+    // At 180, only three treble20s contribute. Propagate field error through
+    // that cube so an absolute probability floor does not erase rare events.
+    if (threshold > 179) {
+      const single = Math.cbrt(probability);
+      return { error: Math.min(1, (single + fieldError) ** 3 - probability), uncertain: false };
+    }
+    return { error: Math.min(1, 3 * fieldError), uncertain: false };
+  }
+
+  function prefer(candidate, previous) {
+    if (!previous) return true;
+    const tolerance = Math.max(Math.abs(candidate.value), Math.abs(previous.value)) * 1e-10;
+    if (Math.abs(candidate.value - previous.value) > tolerance) return candidate.value > previous.value;
+    return candidate.expected > previous.expected;
+  }
+
+  function analyze(config, options = {}) {
+    const objective = options.objective || "mean";
+    if (!["mean", "median", "threshold"].includes(objective)) throw new RangeError("Unknown visit objective");
+    const threshold = Number(options.threshold ?? 100);
+    if (!Number.isFinite(threshold) || threshold < 0 || threshold > 180) throw new RangeError("Visit threshold must be between 0 and 180");
+    const model = root.DartsModel.make(config);
+    const integrated = Math.min(model.sx, model.sy) >= 8;
+    options.onProgress?.(0);
+    if (objective === "mean") {
+      const grid = scoreMap(model, 1);
+      options.onProgress?.(0.2);
+      const results = meanResults(model, grid, 1, 5).map((point) => ({ ...point, value: 3 * point.expected }));
+      const offsets = integrated ? null : root.DartsVisit.offsets(model, 32768);
+      for (const point of results) point.visit = integrated ? root.DartsVisit.integratedAt(model, point.x, point.y) : root.DartsVisit.at(offsets, point.x, point.y);
+      const map = visitMeanMap(grid, results);
+      options.onProgress?.(1);
+      return { results, map, best: map.best };
+    }
+
+    const step = options.mapStep ?? 4;
+    if (!Number.isFinite(step) || step < 1 || step > 12) throw new RangeError("Visit map spacing must be between 1 and 12 mm");
+    const coarseCount = Math.max(8192, options.mapSamples ?? options.coarseSamples ?? 8192);
+    const fineCount = Math.max(coarseCount, options.refineSamples ?? 16384);
+    const verifyCount = Math.max(fineCount, options.verifySamples ?? 32768);
+    for (const count of [coarseCount, fineCount, verifyCount]) {
+      if (!Number.isInteger(count) || count < 64 || count > 262144) throw new RangeError("Invalid visit sample count");
+    }
+    const coarse = integrated ? null : root.DartsVisit.offsets(model, coarseCount);
+    const fine = integrated ? null : root.DartsVisit.offsets(model, fineCount);
+    const verification = integrated ? null : root.DartsVisit.offsets(model, verifyCount);
+    const extent = Math.ceil(170 / step);
+    const width = extent * 2 + 1;
+    const values = new Float32Array(width * width).fill(NaN);
+    const errors = new Float32Array(width * width).fill(NaN);
+    const uncertain = new Uint8Array(width * width);
+    const seeds = new Map();
+    const evaluated = new Map();
+
+    function evaluate(offsets, x, y, precise) {
+      const field = root.DartsModel.board(x, y);
+      if (field.group === "miss") return null;
+      const key = `${integrated ? "q" : offsets.count}:${x},${y}`;
+      let visit = evaluated.get(key);
+      if (!visit) {
+        visit = integrated ? root.DartsVisit.integratedAt(model, x, y) : root.DartsVisit.at(offsets, x, y);
+        evaluated.set(key, visit);
+      }
+      return { x, y, group: field.group, label: field.label, visit,
+        value: objectiveValue(visit, objective, threshold),
+        expected: precise ? root.DartsModel.expected(model, x, y) : visit.mean / 3 };
+    }
+
+    function remember(point) {
+      const list = seeds.get(point.group) || [];
+      const nearby = list.findIndex((previous) => Math.hypot(previous.x - point.x, previous.y - point.y) < 2 * step);
+      if (nearby >= 0) {
+        if (prefer(point, list[nearby])) list[nearby] = point;
+      } else list.push(point);
+      list.sort((a, b) => prefer(a, b) ? -1 : prefer(b, a) ? 1 : 0);
+      seeds.set(point.group, list.slice(0, 3));
+    }
+
+    // Scan every board group independently of the expected-score recommendations.
+    for (let y = -extent; y <= extent; y++) {
+      for (let x = -extent; x <= extent; x++) {
+        let point = evaluate(coarse, x * step, y * step, false);
+        if (!point) continue;
+        let estimate = uncertainty(point.visit, objective, threshold);
+        if (!integrated && (estimate.uncertain || (objective === "threshold" && estimate.error > 0.01 && point.value > 0.05 && point.value < 0.95))) {
+          point = evaluate(verification, x * step, y * step, false);
+          estimate = uncertainty(point.visit, objective, threshold);
+        }
+        const index = (y + extent) * width + x + extent;
+        values[index] = point.value;
+        errors[index] = estimate.error;
+        uncertain[index] = estimate.uncertain ? 1 : 0;
+        remember(point);
+      }
+      if ((y + extent) % 4 === 0 || y === extent) options.onProgress?.(0.65 * (y + extent + 1) / width);
+    }
+    const rings = root.DartsModel.radii;
+    for (const number of root.DartsModel.sectors) {
+      const angle = Math.PI / 2 - root.DartsModel.sectors.indexOf(number) * Math.PI / 10;
+      for (const radius of [(rings.ob + rings.ti) / 2, (rings.ti + rings.to) / 2,
+        (rings.to + rings.di) / 2, (rings.di + rings.do) / 2]) {
+        remember(evaluate(coarse, radius * Math.cos(angle), radius * Math.sin(angle), false));
+      }
+    }
+    remember(evaluate(coarse, 0, 0, false));
+    remember(evaluate(coarse, 0, (rings.ib + rings.ob) / 2, false));
+
+    function refineObjective(candidate, offsets, distances, precise) {
+      let winner = evaluate(offsets, candidate.x, candidate.y, precise);
+      for (const distance of distances) {
+        for (let iteration = 0; iteration < 4; iteration++) {
+          const origin = winner;
+          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+            const x = origin.x + dx * distance;
+            const y = origin.y + dy * distance;
+            if (root.DartsModel.board(x, y).group !== candidate.group) continue;
+            const point = evaluate(offsets, x, y, precise);
+            if (prefer(point, winner)) winner = point;
+          }
+          if (winner === origin) break;
+        }
+      }
+      return winner;
+    }
+
+    const results = [];
+    let completed = 0;
+    for (const list of seeds.values()) {
+      const initial = list.map((point) => evaluate(fine, point.x, point.y, false));
+      initial.sort((a, b) => prefer(a, b) ? -1 : prefer(b, a) ? 1 : 0);
+      const refined = refineObjective(initial[0], fine, [step / 2, step / 4, step / 8], false);
+      const candidates = [...initial, refined].map((point) => evaluate(verification, point.x, point.y, true));
+      candidates.sort((a, b) => prefer(a, b) ? -1 : prefer(b, a) ? 1 : 0);
+      results.push(refineObjective(candidates[0], verification, [0.5], true));
+      options.onProgress?.(0.65 + 0.35 * ++completed / seeds.size);
+    }
+    results.sort((a, b) => prefer(a, b) ? -1 : prefer(b, a) ? 1 : 0);
+    const leaders = results.slice(0, 5);
+    const best = leaders[0].value;
+    for (const point of leaders) point.uncertainty = uncertainty(point.visit, objective, threshold);
+    return { results: leaders, map: { step, extent, values, best, errors, uncertain,
+      method: integrated ? "quadrature" : "halton-replay", samples: integrated ? null : coarseCount,
+      verificationSamples: integrated ? null : verifyCount, bestError: leaders[0].uncertainty.error,
+      uncertaintyMethod: integrated ? "Propagated adaptive quadrature error estimates; not rigorous bounds." :
+        "Estimated QMC sensitivity band; cells near a median CDF step use higher replay counts. Not a confidence bound." }, best };
+  }
+
+  root.DartsRank = { search, analyze, meanMap };
 })(globalThis);
 
 </script>
@@ -1633,6 +2473,60 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
     context.arc(centerX, centerY, outerRadius, start, end);
     context.arc(centerX, centerY, innerRadius, end, start, true);
     context.closePath();
+  }
+
+  function toleranceDistances(map, loss, aim) {
+    if (!map || !Number.isFinite(map.step) || map.step <= 0
+      || !Number.isInteger(map.extent) || map.extent < 0
+      || !Number.isFinite(map.best) || !Number.isFinite(loss)
+      || !aim || !Number.isFinite(aim.x) || !Number.isFinite(aim.y)
+      || Math.hypot(aim.x, aim.y) > 170 || !map.values || typeof map.values.length !== "number") return null;
+
+    const side = map.extent * 2 + 1;
+    const threshold = map.best - loss;
+    const valuesAt = (row, column) => {
+      if (row < 0 || row >= side || column < 0 || column >= side) return undefined;
+      const values = map.values[row] && typeof map.values[row].length === "number"
+        ? map.values[row] : map.values;
+      return Number(values.length === side ? values[column] : values[row * side + column]);
+    };
+    const qualifies = (row, column) => {
+      const value = valuesAt(row, column);
+      return Number.isFinite(value) && value >= threshold;
+    };
+    const column = Math.round(aim.x / map.step + map.extent);
+    const row = Math.round(aim.y / map.step + map.extent);
+    if (!qualifies(row, column)) return null;
+
+    function runDistance(axis, direction) {
+      let currentRow = row;
+      let currentColumn = column;
+      let currentCoordinate = axis === "x" ? (column - map.extent) * map.step : (row - map.extent) * map.step;
+      const origin = axis === "x" ? aim.x : aim.y;
+      const fixed = axis === "x" ? aim.y : aim.x;
+      const circleEdge = Math.sqrt(Math.max(0, 170 * 170 - fixed * fixed));
+      const boardDistance = Math.max(0, direction * (direction * circleEdge - origin));
+
+      while (true) {
+        const nextRow = currentRow + (axis === "y" ? direction : 0);
+        const nextColumn = currentColumn + (axis === "x" ? direction : 0);
+        const boundary = currentCoordinate + direction * map.step / 2;
+        if (!qualifies(nextRow, nextColumn)) {
+          const gapDistance = Math.max(0, direction * (boundary - origin));
+          return Math.min(gapDistance, boardDistance);
+        }
+        currentRow = nextRow;
+        currentColumn = nextColumn;
+        currentCoordinate += direction * map.step;
+      }
+    }
+
+    return {
+      left: runDistance("x", -1),
+      right: runDistance("x", 1),
+      down: runDistance("y", -1),
+      up: runDistance("y", 1),
+    };
   }
 
   function makeDensityCanvas(model, aim, width, height, unit) {
@@ -1698,6 +2592,8 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
     let cameraY = 0;
     const pointers = new Map();
     let multiplePointers = false;
+    let practiceCursor = null;
+    let practiceCursorVisible = false;
 
     canvas.tabIndex = canvas.tabIndex < 0 ? 0 : canvas.tabIndex;
     canvas.setAttribute("role", "img");
@@ -1845,6 +2741,78 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
         const layer = densityCanvas;
         context.drawImage(layer.canvas, layer.left, layer.top, layer.width, layer.height);
       }
+    }
+
+    function drawTolerance(tolerance, centerX, centerY, unit) {
+      const map = tolerance?.map;
+      if (!map || !Number.isFinite(map.step) || map.step <= 0
+        || !Number.isInteger(map.extent) || map.extent < 0
+        || !Number.isFinite(map.best) || !Number.isFinite(tolerance.loss)
+        || !map.values || typeof map.values.length !== "number") return;
+
+      const side = map.extent * 2 + 1;
+      const minimum = map.best - tolerance.loss;
+      const hasErrors = map.errors && typeof map.errors.length === "number";
+      const bestError = Number.isFinite(map.bestError) && map.bestError >= 0 ? map.bestError : 0;
+      const normalRuns = [];
+      const uncertainRuns = [];
+
+      function valueAt(values, row, column) {
+        if (row < 0 || row >= side || column < 0 || column >= side) return undefined;
+        const rowValues = values[row] && typeof values[row].length === "number" ? values[row] : values;
+        return Number(rowValues.length === side ? rowValues[column] : rowValues[row * side + column]);
+      }
+
+      function cellType(row, column) {
+        const value = valueAt(map.values, row, column);
+        if (!Number.isFinite(value)) return 0;
+        const error = hasErrors ? valueAt(map.errors, row, column) : 0;
+        if (!Number.isFinite(error) || error < 0) return 0;
+        const overlapsCutoff = hasErrors
+          && error + bestError > 0
+          && value - error <= minimum + bestError
+          && value + error >= minimum - bestError;
+        if (overlapsCutoff) return 2;
+        // The nominal threshold remains the source of the distance estimate.
+        return value >= minimum ? 1 : 0;
+      }
+
+      for (let row = 0; row < side; row += 1) {
+        let runType = cellType(row, 0);
+        let runStart = 0;
+        for (let column = 1; column <= side; column += 1) {
+          const nextType = column < side ? cellType(row, column) : 0;
+          if (nextType === runType) continue;
+          if (runType !== 0) {
+            const x = (runStart - map.extent) * map.step - map.step / 2;
+            const y = (row - map.extent) * map.step - map.step / 2;
+            const run = runType === 1 ? normalRuns : uncertainRuns;
+            run.push(centerX + x * unit, centerY - (y + map.step) * unit,
+              (column - runStart) * map.step * unit, map.step * unit);
+          }
+          runType = nextType;
+          runStart = column;
+        }
+      }
+
+      if (normalRuns.length === 0 && uncertainRuns.length === 0) return;
+      context.save();
+      context.beginPath();
+      context.arc(centerX, centerY, globalThis.DartsModel.radii.do * unit, 0, Math.PI * 2);
+      context.clip();
+      for (const [runs, color] of [
+        [normalRuns, "rgba(74, 123, 205, 0.31)"],
+        [uncertainRuns, "rgba(164, 196, 239, 0.48)"],
+      ]) {
+        if (runs.length === 0) continue;
+        context.beginPath();
+        for (let index = 0; index < runs.length; index += 4) {
+          context.rect(runs[index], runs[index + 1], runs[index + 2], runs[index + 3]);
+        }
+        context.fillStyle = color;
+        context.fill();
+      }
+      context.restore();
     }
 
     function drawHits(points, centerX, centerY, unit) {
@@ -2077,12 +3045,37 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
     function draw(nextState) {
       const oldMode = state.mode;
+      const oldAim = state.aim && Number.isFinite(state.aim.x) && Number.isFinite(state.aim.y)
+        ? {x: state.aim.x, y: state.aim.y} : null;
       const previousRank = oldMode === "rank" ? state.rankings[state.selected] : null;
       const oldRankAim = previousRank ? {x: previousRank.x, y: previousRank.y} : null;
       if (nextState && typeof nextState === "object") Object.assign(state, nextState);
       resize();
+      const newAim = state.aim && Number.isFinite(state.aim.x) && Number.isFinite(state.aim.y)
+        ? {x: state.aim.x, y: state.aim.y} : null;
+      const playAimChanged = (state.mode === "practice" || state.mode === "checkout")
+        && (oldAim?.x !== newAim?.x || oldAim?.y !== newAim?.y);
+      if (state.mode === "practice" || state.mode === "checkout") {
+        if (playAimChanged) {
+          practiceCursor = state.aim ?? {x: 0, y: 0};
+          practiceCursorVisible = false;
+        } else if (oldMode !== state.mode || !practiceCursor) {
+          practiceCursor = state.cursor ?? state.aim ?? {x: 0, y: 0};
+          practiceCursorVisible = Boolean(state.cursor);
+        } else if (state.cursor) {
+          practiceCursor = state.cursor;
+          practiceCursorVisible = true;
+        }
+      } else {
+        practiceCursor = null;
+        practiceCursorVisible = false;
+      }
       if (zoomEnabled && oldMode !== state.mode) {
         focusCamera(state.mode === "calibrate" ? {x: 0, y: 0} : state.aim);
+      } else if (zoomEnabled && playAimChanged && newAim) {
+        // Practice rotations and completed checkout calculations change the
+        // active target. Keep it centered while preserving pan on redraws.
+        focusCamera(newAim);
       } else if (zoomEnabled && state.mode === "rank") {
         const selected = state.rankings[state.selected];
         const changed = selected && (!oldRankAim || selected.x !== oldRankAim.x || selected.y !== oldRankAim.y);
@@ -2100,15 +3093,21 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
       drawBoard(centerX, centerY, unit);
 
       if (state.mode === "calibrate") {
+        drawTolerance(state.tolerance, centerX, centerY, unit);
         if (state.model) drawDensity(state.model, {x: 0, y: 0}, unit);
         drawObservations(state.observations ?? state.points, centerX, centerY, unit);
         drawCalibrationReticle(centerX, centerY);
         drawCalibrationCursor(state.aim, centerX, centerY, unit);
       } else {
+        drawTolerance(state.tolerance, centerX, centerY, unit);
         if (state.aim && state.model) drawDensity(state.model, state.aim, unit);
-        drawHits(state.points, centerX, centerY, unit);
+        if (state.mode === "practice") drawObservations(state.points, centerX, centerY, unit);
+        else drawHits(state.points, centerX, centerY, unit);
         if (state.mode === "rank") drawRankings(centerX, centerY, unit);
         else drawAim(state.aim, centerX, centerY, unit);
+        if ((state.mode === "practice" || state.mode === "checkout") && practiceCursorVisible) {
+          drawCalibrationCursor(practiceCursor, centerX, centerY, unit);
+        }
       }
     }
 
@@ -2168,6 +3167,12 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
         if (typeof onAim === "function") onAim(point.x, point.y);
         return;
       }
+      if (state.mode === "practice" || state.mode === "checkout") {
+        practiceCursor = point;
+        practiceCursorVisible = false;
+        if (typeof onAim === "function") onAim(point.x, point.y);
+        return;
+      }
       if (state.mode === "rank") {
         const {centerX, centerY, unit} = viewGeometry();
         const x = centerX + point.x * unit;
@@ -2210,6 +3215,34 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
     }
 
     function keyDown(event) {
+      if (state.mode === "practice" || state.mode === "checkout") {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+          event.preventDefault();
+          const current = practiceCursor ?? state.cursor ?? state.aim ?? {x: 0, y: 0};
+          const increment = event.shiftKey ? 5 : 1;
+          const next = {x: current.x, y: current.y};
+          if (event.key === "ArrowUp") next.y += increment;
+          if (event.key === "ArrowDown") next.y -= increment;
+          if (event.key === "ArrowLeft") next.x -= increment;
+          if (event.key === "ArrowRight") next.x += increment;
+          const view = viewGeometry();
+          next.x = Math.max(-view.centerX / view.unit, Math.min((width - view.centerX) / view.unit, next.x));
+          next.y = Math.max((view.centerY - height) / view.unit, Math.min(view.centerY / view.unit, next.y));
+          practiceCursor = next;
+          practiceCursorVisible = true;
+          draw();
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (!event.repeat && typeof onAim === "function") {
+            const point = practiceCursor ?? state.cursor ?? state.aim ?? {x: 0, y: 0};
+            practiceCursorVisible = false;
+            onAim(point.x, point.y);
+          }
+        }
+        return;
+      }
       if (state.mode === "calibrate") {
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
           event.preventDefault();
@@ -2313,7 +3346,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
     };
   }
 
-  globalThis.DartsBoard = { mount };
+  globalThis.DartsBoard = { mount, toleranceDistances };
 })();
 
 </script>
@@ -2445,6 +3478,873 @@ globalThis.DartsRecording = (() => {
 })();
 
 </script>
+<script id="jobs-source">
+// SPDX-License-Identifier: MPL-2.0
+// The same source runs in an inline Blob worker on file:// and on static hosts.
+globalThis.DartsJobs = (() => {
+  function dispatch({kind, config, options, rows, remaining, darts}, onProgress) {
+    if (kind === 'ranking') return DartsRank.analyze(config, {...options, onProgress});
+    if (kind === 'mean-map') return DartsRank.meanMap(config, rows);
+    if (kind === 'checkout') return DartsCheckout.plan(config, remaining, darts);
+    if (kind === 'visits') {
+      const model = DartsModel.make(config);
+      if (Math.min(model.sx, model.sy) >= 8) {
+        return rows.map(({x, y}) => DartsVisit.integratedAt(model, x, y));
+      }
+      const offsets = DartsVisit.offsets(model, 32768);
+      return rows.map(({x, y}) => DartsVisit.at(offsets, x, y));
+    }
+    throw new Error('Unknown calculation.');
+  }
+
+  function slot() {
+    let worker = null;
+    let url = null;
+    let busy = false;
+    function cancel() {
+      if (worker) worker.terminate();
+      if (url) URL.revokeObjectURL(url);
+      worker = url = null;
+      busy = false;
+    }
+    function run(request, success, failure, progress) {
+      if (busy) cancel();
+      try {
+        if (!worker) {
+          const sources = ['model-source', 'visit-source', 'rank-source', 'checkout-source']
+            .map(id => document.getElementById(id).textContent);
+          sources.push('const dispatch = ' + dispatch.toString() + ';',
+            'self.onmessage = event => self.postMessage({result: dispatch(event.data, progress => self.postMessage({progress}))});');
+          url = URL.createObjectURL(new Blob([sources.join('\n')], {type: 'text/javascript'}));
+          worker = new Worker(url);
+        }
+        const current = worker;
+        worker.onmessage = event => {
+          if (worker !== current) return;
+          if ('progress' in event.data) { progress?.(event.data.progress); return; }
+          busy = false;
+          success(event.data.result);
+        };
+        worker.onerror = event => {
+          if (worker !== current) return;
+          cancel();
+          failure(event.message || 'Calculation failed.');
+        };
+        busy = true;
+        worker.postMessage(request);
+      } catch (error) {
+        cancel();
+        failure(error.message);
+      }
+    }
+    return {run, cancel};
+  }
+  return {slot};
+})();
+
+</script>
+<script id="checkout-ui-source">
+// SPDX-License-Identifier: MPL-2.0
+globalThis.DartsCheckoutUI = (() => {
+  const $ = id => document.getElementById(id);
+  const name = field => ({IB: 'Inner bull', OB: 'Outer bull'})[field] ?? field;
+  const fieldToken = label => ({'Inner bull': 'IB', 'Outer bull': 'OB', 'Outside board': 'Miss'})[label] ?? label;
+  const percent = p => p > 0 && p < 0.0001 ? '<0.01%' : (p * 100).toFixed(p < 0.01 ? 2 : 1) + '%';
+
+  function mount(getConfig, onChange) {
+    const job = DartsJobs.slot();
+    let visit = null;
+    let startScore = 0;
+    let plan = null;
+    let pending = false;
+    let status = 'Enter your score and darts in hand.';
+
+    for (const token of ['Miss', 'IB', 'OB', ...['S','D','T'].flatMap(prefix =>
+      Array.from({length: 20}, (_, i) => prefix + (i + 1)))]) {
+      $('checkout-field').add(new Option(name(token), token));
+    }
+
+    function update(message) {
+      status = message;
+      $('checkout-status').textContent = message;
+      const playing = visit?.status === 'playing' && !pending && !!plan;
+      $('checkout-play').hidden = !playing;
+      $('checkout-next').hidden = !visit || !['bust','end'].includes(visit.status);
+      $('checkout-branches').hidden = !playing || !plan.followups?.length;
+      onChange();
+    }
+
+    function calculate() {
+      if (!visit || visit.status !== 'playing') return;
+      plan = null;
+      pending = true;
+      const {remaining, darts} = visit;
+      const prefix = remaining + ' left · ' + darts + (darts === 1 ? ' dart' : ' darts');
+      update(prefix + ' · Calculating…');
+      job.run({kind: 'checkout', config: getConfig(), remaining, darts}, answer => {
+        plan = answer;
+        pending = false;
+        $('checkout-followups').replaceChildren();
+        for (const branch of answer.followups || []) {
+          const item = document.createElement('li');
+          const action = branch.status === 'checkout' ? 'checkout'
+            : branch.status === 'bust' ? 'bust, back to ' + startScore
+            : branch.status === 'end' ? branch.remaining + ' left at visit end'
+            : branch.remaining + ' left' + (branch.aim ? ', aim at ' + name(branch.aim.label) : '');
+          item.textContent = name(branch.field) + ' (' + percent(branch.probability) + ') → ' + action;
+          $('checkout-followups').append(item);
+        }
+        const target = answer.aim;
+        const landing = target ? fieldToken(target.landingLabel ?? target.label) : 'Miss';
+        $('checkout-field').value = landing;
+        const biasNote = target?.landingLabel && target.landingLabel !== target.label
+          ? ' · mean landing in ' + name(target.landingLabel) : '';
+        update(target && answer.probability > 0
+          ? prefix + ' · Aim at ' + name(target.label) + ' (x ' + target.x.toFixed(1) + ', y ' +
+            target.y.toFixed(1) + ' mm)' + biasNote + ' · ' + percent(answer.probability) + ' to finish'
+          : prefix + ' · No finish found in this visit. Record the landing to continue.');
+      }, error => {
+        pending = false;
+        update('Could not calculate this checkout. ' + error);
+      });
+    }
+
+    function start(remaining, darts) {
+      startScore = remaining;
+      visit = {remaining, darts, status: 'playing'};
+      calculate();
+    }
+
+    function record(field) {
+      if (pending || !plan || visit?.status !== 'playing') return;
+      visit = DartsCheckout.advance(visit.remaining, visit.darts, field, startScore);
+      plan = null;
+      if (visit.status === 'playing') { calculate(); return; }
+      update(visit.status === 'checkout' ? 'Checkout on ' + name(field) + '.'
+        : visit.status === 'bust' ? 'Bust. Next visit starts on ' + visit.remaining + '.'
+        : 'Visit complete. ' + visit.remaining + ' points left.');
+    }
+
+    $('checkout-form').onsubmit = event => {
+      event.preventDefault();
+      start($('checkout-score').valueAsNumber, Number($('checkout-darts').value));
+    };
+    $('checkout-record').onclick = () => record($('checkout-field').value);
+    $('checkout-next').onclick = () => {
+      $('checkout-score').value = visit.remaining;
+      $('checkout-darts').value = '3';
+      start(visit.remaining, 3);
+    };
+    return {
+      calculate, record,
+      leave() { job.cancel(); pending = false; },
+      board() {
+        return {aim: plan?.aim ?? null, summary: status,
+          hint: visit?.status === 'playing' && plan ? 'Mark where your dart landed.' : 'Plan a checkout visit in settings.'};
+      },
+    };
+  }
+  return {mount};
+})();
+
+</script>
+<script id="comparison-source">
+// SPDX-License-Identifier: MPL-2.0
+(function (root) {
+  "use strict";
+
+  function mount(onPractice) {
+    const panel = document.getElementById("visit-panel");
+    const targets = document.getElementById("visit-targets");
+    const charts = document.getElementById("visit-charts");
+    const metrics = document.getElementById("visit-metrics");
+    const inspector = document.getElementById("visit-inspector");
+    const selectionCount = document.getElementById("visit-selection-count");
+    const practice = document.getElementById("visit-practice");
+    const sort = document.getElementById("visit-sort");
+    const pairView = document.getElementById("visit-pair-view");
+    const pairLegend = document.getElementById("visit-pair-legend");
+    const pairChart = document.getElementById("visit-pair-chart");
+    const pairInspector = document.getElementById("visit-pair-inspector");
+    const pairScaleLabel = document.getElementById("visit-pair-y-label");
+    let rows = [];
+    let selected = new Set();
+    let activeScore = 0;
+    let maxProbability = 0;
+    const pairColors = ["#bd674d", "#376f9f"];
+
+    const display = value => Number.isFinite(Number(value)) ? Number(value).toFixed(1) : "—";
+    const probability = value => {
+      const amount = Number(value);
+      if (!Number.isFinite(amount)) return "—";
+      if (amount > 0 && amount < 0.0001) return "<0.01%";
+      return (100 * amount).toFixed(2) + "%";
+    };
+    const targetName = row => row.result.label || row.result.group || "Target";
+
+    function orderedRows() {
+      const sorted = rows.slice();
+      if (sort.value === "mean") sorted.sort((a, b) => numeric(b.visit.mean) - numeric(a.visit.mean));
+      if (sort.value === "median") sorted.sort((a, b) =>
+        numeric(b.visit.median) - numeric(a.visit.median) || numeric(b.visit.mean) - numeric(a.visit.mean));
+      return sorted;
+    }
+
+    function numeric(value) {
+      return Number.isFinite(Number(value)) ? Number(value) : -Infinity;
+    }
+
+    function inspect(row, score) {
+      activeScore = Math.max(0, Math.min(180, Math.round(score)));
+      inspector.textContent = `${targetName(row)} · ${activeScore} points · ${probability(row.visit.pmf[activeScore])} chance per visit`;
+      const compared = [...selected].map(index => rows.find(candidate => candidate.index === index)).filter(Boolean);
+      if (compared.length === 2) {
+        pairInspector.textContent = `${activeScore} points per visit · ${targetName(compared[0])}: ${probability(compared[0].visit.pmf[activeScore])} · ${targetName(compared[1])}: ${probability(compared[1].visit.pmf[activeScore])}`;
+      }
+      for (const canvas of charts.querySelectorAll("canvas")) canvas.dataset.score = String(activeScore);
+      drawAll();
+    }
+
+    function selectScore(score) {
+      const active = [...selected].map(index => rows.find(candidate => candidate.index === index)).filter(Boolean);
+      if (active.length) inspect(active[0], score);
+      else if (rows.length) inspect(rows[0], score);
+    }
+
+    function scoreAtPointer(event, canvas) {
+      const bounds = canvas.getBoundingClientRect();
+      if (!bounds.width) return activeScore;
+      return Math.max(0, Math.min(180, Math.floor(181 * (event.clientX - bounds.left) / bounds.width)));
+    }
+
+    function drawRow(row, canvas) {
+      const bounds = canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const ratio = Math.max(1, window.devicePixelRatio || 1);
+      const width = Math.round(bounds.width * ratio);
+      const height = Math.round(bounds.height * ratio);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const context = canvas.getContext("2d");
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const cssWidth = bounds.width;
+      const cssHeight = bounds.height;
+      const left = 0;
+      const right = cssWidth;
+      const top = 4;
+      const bottom = cssHeight - 4;
+      const barWidth = (right - left) / 181;
+      const isSelected = selected.has(row.index);
+      context.clearRect(0, 0, cssWidth, cssHeight);
+      context.fillStyle = "#f6f7f2";
+      context.fillRect(left, top, right - left, bottom - top);
+      context.strokeStyle = "#e4e9e1";
+      context.lineWidth = 1;
+      for (const tick of [0, 30, 60, 90, 120, 150, 180]) {
+        const x = left + (tick / 180) * right;
+        context.beginPath();
+        context.moveTo(x, top);
+        context.lineTo(x, bottom);
+        context.stroke();
+      }
+      for (const fraction of [0.25, 0.5, 0.75]) {
+        const y = bottom - fraction * (bottom - top);
+        context.beginPath();
+        context.moveTo(left, y);
+        context.lineTo(right, y);
+        context.stroke();
+      }
+      const scale = Math.max(maxProbability, 1e-12);
+      const active = Number(canvas.dataset.score || activeScore);
+      for (let score = 0; score <= 180; score++) {
+        const value = Number(row.visit.pmf[score]) || 0;
+        if (value <= 0) continue;
+        const x = left + score * barWidth;
+        const barHeight = (value / scale) * (bottom - top);
+        context.fillStyle = score === active ? "#c4513f" : isSelected ? "#2e7354" : "#8eaa95";
+        context.fillRect(x, bottom - barHeight, Math.max(1, barWidth - 0.6), barHeight);
+      }
+      context.strokeStyle = "#708477";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(left, bottom + 0.5);
+      context.lineTo(right, bottom + 0.5);
+      context.stroke();
+    }
+
+    function drawAll() {
+      for (const canvas of charts.querySelectorAll("canvas[data-index]")) {
+        const row = rows.find(candidate => candidate.index === Number(canvas.dataset.index));
+        if (row) drawRow(row, canvas);
+      }
+      drawPair();
+    }
+
+    function drawPair() {
+      const activeRows = [...selected].map(index => rows.find(row => row.index === index)).filter(Boolean);
+      pairView.hidden = activeRows.length !== 2;
+      if (activeRows.length !== 2) {
+        pairLegend.replaceChildren();
+        pairInspector.textContent = "Select two targets to see their distributions overlaid.";
+        return;
+      }
+      pairScaleLabel.textContent = `Probability per visit · shared scale to ${probability(maxProbability)}`;
+      const bounds = pairChart.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const ratio = Math.max(1, window.devicePixelRatio || 1);
+      const width = Math.round(bounds.width * ratio);
+      const height = Math.round(bounds.height * ratio);
+      if (pairChart.width !== width || pairChart.height !== height) {
+        pairChart.width = width;
+        pairChart.height = height;
+      }
+      const context = pairChart.getContext("2d");
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const cssWidth = bounds.width;
+      const cssHeight = bounds.height;
+      const top = 7;
+      const bottom = cssHeight - 8;
+      const scale = Math.max(maxProbability, 1e-12);
+      context.clearRect(0, 0, cssWidth, cssHeight);
+      context.fillStyle = "#f6f7f2";
+      context.fillRect(0, top, cssWidth, bottom - top);
+      context.strokeStyle = "#e4e9e1";
+      context.lineWidth = 1;
+      for (const tick of [0, 30, 60, 90, 120, 150, 180]) {
+        const x = tick / 180 * cssWidth;
+        context.beginPath();
+        context.moveTo(x, top);
+        context.lineTo(x, bottom);
+        context.stroke();
+      }
+      for (const fraction of [0.25, 0.5, 0.75]) {
+        const y = bottom - fraction * (bottom - top);
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(cssWidth, y);
+        context.stroke();
+      }
+      activeRows.forEach((row, rowIndex) => {
+        const color = pairColors[rowIndex];
+        const barWidth = cssWidth / 181;
+        for (let score = 0; score <= 180; score++) {
+          const value = Number(row.visit.pmf[score]) || 0;
+          if (value <= 0) continue;
+          const barHeight = value / scale * (bottom - top);
+          const x = score * barWidth;
+          context.globalAlpha = rowIndex === 0 ? 0.56 : 0.62;
+          context.fillStyle = color;
+          context.fillRect(x, bottom - barHeight, Math.max(1, barWidth - 0.3), barHeight);
+          context.globalAlpha = 1;
+        }
+      });
+      const activeX = (activeScore + 0.5) / 181 * cssWidth;
+      context.strokeStyle = "#b94035";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(activeX, top);
+      context.lineTo(activeX, bottom);
+      context.stroke();
+      context.strokeStyle = "#708477";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(0, bottom + 0.5);
+      context.lineTo(cssWidth, bottom + 0.5);
+      context.stroke();
+
+      pairLegend.replaceChildren();
+      activeRows.forEach((row, rowIndex) => {
+        const item = document.createElement("span");
+        item.className = "visit-pair-legend-item";
+        const swatch = document.createElement("i");
+        swatch.style.backgroundColor = pairColors[rowIndex];
+        const label = document.createElement("span");
+        label.textContent = targetName(row);
+        item.append(swatch, label);
+        pairLegend.append(item);
+      });
+    }
+
+    function updateSelection() {
+      for (const button of targets.querySelectorAll("button[data-index]")) {
+        const index = Number(button.dataset.index);
+        button.setAttribute("aria-pressed", String(selected.has(index)));
+      }
+      const count = selected.size;
+      selectionCount.textContent = count
+        ? `${count} distribution${count === 1 ? "" : "s"} selected for comparison and practice.`
+        : "Choose up to two distributions to compare or practice.";
+      practice.disabled = count === 0 || !rows.length;
+      practice.textContent = count === 1 ? "Practice selected target" : "Practice selected targets";
+      drawAll();
+    }
+
+    function render() {
+      targets.replaceChildren();
+      charts.replaceChildren();
+      metrics.replaceChildren();
+      if (!rows.length) {
+        pairView.hidden = true;
+        pairLegend.replaceChildren();
+        inspector.textContent = "Target score distributions will appear here.";
+        pairInspector.textContent = "Select two targets to see their distributions overlaid.";
+        selectionCount.textContent = "Run a target search to compare distributions.";
+        practice.disabled = true;
+        return;
+      }
+
+      const ordered = orderedRows();
+      for (const row of ordered) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "visit-target";
+        button.dataset.index = String(row.index);
+        button.setAttribute("aria-pressed", String(selected.has(row.index)));
+        button.setAttribute("aria-label", `Select ${targetName(row)} distribution for comparison and practice`);
+        button.textContent = `${row.index + 1}. ${targetName(row)}`;
+        button.addEventListener("click", () => {
+          if (selected.has(row.index)) selected.delete(row.index);
+          else if (selected.size < 2) selected.add(row.index);
+          else {
+            const first = selected.values().next().value;
+            selected.delete(first);
+            selected.add(row.index);
+          }
+          updateSelection();
+          selectScore(activeScore);
+        });
+        targets.append(button);
+
+        const line = document.createElement("div");
+        line.className = "visit-chart-row";
+        line.dataset.index = String(row.index);
+        const name = document.createElement("span");
+        name.className = "visit-chart-name";
+        name.textContent = targetName(row);
+        const canvas = document.createElement("canvas");
+        canvas.className = "visit-chart";
+        canvas.dataset.index = String(row.index);
+        canvas.dataset.score = String(activeScore);
+        canvas.tabIndex = 0;
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", `${targetName(row)} visit score probability distribution. Use left and right arrow keys to inspect score probabilities.`);
+        canvas.addEventListener("pointermove", event => {
+          inspect(row, scoreAtPointer(event, canvas));
+        });
+        canvas.addEventListener("click", event => inspect(row, scoreAtPointer(event, canvas)));
+        canvas.addEventListener("focus", () => inspect(row, activeScore));
+        canvas.addEventListener("keydown", event => {
+          let score = activeScore;
+          if (event.key === "ArrowLeft") score--;
+          else if (event.key === "ArrowRight") score++;
+          else if (event.key === "Home") score = 0;
+          else if (event.key === "End") score = 180;
+          else return;
+          event.preventDefault();
+          inspect(row, score);
+        });
+        line.append(name, canvas);
+        charts.append(line);
+      }
+
+      const metricTitles = [
+        ["mean", "Average"], ["median", "Median"], ["ton", "100+"], ["ton40", "140+"], ["p180", "180"]
+      ];
+      for (const row of ordered) {
+        const item = document.createElement("div");
+        item.className = "visit-metric-row";
+        const name = document.createElement("strong");
+        name.textContent = targetName(row);
+        item.append(name);
+        for (const [key, title] of metricTitles) {
+          const cell = document.createElement("span");
+          cell.className = "visit-metric-cell";
+          cell.setAttribute("aria-label", `${title} ${key === "mean" || key === "median" ? "score" : "visits"}`);
+          const label = document.createElement("small");
+          label.textContent = title;
+          const value = document.createElement("b");
+          value.textContent = key === "mean" || key === "median" ? display(row.visit[key]) : probability(row.visit[key]);
+          cell.append(label, value);
+          item.append(cell);
+        }
+        metrics.append(item);
+      }
+      updateSelection();
+      const first = rows[0];
+      inspect(first, 0);
+    }
+
+    sort.addEventListener("change", render);
+    practice.addEventListener("click", () => {
+      let chosen = [...selected].map(index => rows.find(row => row.index === index)?.result).filter(Boolean);
+      if (!chosen.length) chosen = rows.slice(0, 2).map(row => row.result);
+      onPractice?.(chosen);
+    });
+    window.addEventListener("resize", drawAll);
+    const resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(drawAll) : null;
+    if (resizeObserver) {
+      resizeObserver.observe(panel);
+      resizeObserver.observe(charts);
+      resizeObserver.observe(pairView);
+    }
+    pairChart.addEventListener("pointermove", event => {
+      selectScore(scoreAtPointer(event, pairChart));
+    });
+    pairChart.addEventListener("click", event => selectScore(scoreAtPointer(event, pairChart)));
+    pairChart.addEventListener("focus", () => selectScore(activeScore));
+    pairChart.addEventListener("keydown", event => {
+      let score = activeScore;
+      if (event.key === "ArrowLeft") score--;
+      else if (event.key === "ArrowRight") score++;
+      else if (event.key === "Home") score = 0;
+      else if (event.key === "End") score = 180;
+      else return;
+      event.preventDefault();
+      selectScore(score);
+    });
+
+    return {
+      set(results = [], visits = []) {
+        const inputs = results.slice(0, 5).map((result, index) => ({result, visit: visits[index], index}))
+          .filter(row => (Array.isArray(row.visit?.pmf) || (ArrayBuffer.isView(row.visit?.pmf) && !(row.visit.pmf instanceof DataView))) && row.visit.pmf.length >= 181)
+          .map(row => ({...row, visit: {...row.visit, pmf: Array.from(row.visit.pmf).slice(0, 181)}}));
+        rows = inputs;
+        selected = new Set(rows.slice(0, 2).map(row => row.index));
+        maxProbability = rows.reduce((maximum, row) => Math.max(maximum, ...row.visit.pmf.map(value => Number(value) || 0)), 0);
+        document.getElementById("visit-y-label").textContent = `Probability per visit · shared scale to ${probability(maxProbability)}`;
+        render();
+      }
+    };
+  }
+
+  root.DartsComparison = {mount};
+})(globalThis);
+
+</script>
+<script id="practice-source">
+// SPDX-License-Identifier: MPL-2.0
+globalThis.DartsPractice = (() => {
+  'use strict';
+  const storageKey = 'darts.practice.v1';
+  const defaultConfig = {kind: 'circular', radius: 20, ratio: 1, angle: 0, skew: 0, anchor: 'mean'};
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const mm = value => Number(value.toFixed(2)).toLocaleString();
+  const fieldLabel = point => {
+    const field = DartsModel.board(point.x, point.y);
+    return field.group === 'IB' || field.group === 'OB' ? field.group : field.label;
+  };
+
+  function field(token) {
+    if (token === 'IB') return {label: token, score: 50};
+    if (token === 'OB') return {label: token, score: 25};
+    if (token === 'Miss') return {label: token, score: 0};
+    const match = /^([SDT])([1-9]|1\d|20)$/.exec(token);
+    if (!match) throw new RangeError('Choose a board field.');
+    return {label: token, score: Number(match[2]) * ({S: 1, D: 2, T: 3})[match[1]]};
+  }
+
+  function target(label) {
+    if (label === 'IB') return {label, x: 0, y: 0};
+    const number = Number(label.slice(1));
+    const index = DartsModel.sectors.indexOf(number);
+    const angle = Math.PI / 2 - index * Math.PI / 10;
+    const radius = (DartsModel.radii.ti + DartsModel.radii.to) / 2;
+    return {label, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius};
+  }
+
+  function presets(kind) {
+    return (kind === 'seven' ? ['IB', 'T9', 'T20', 'T4', 'T16', 'T3', 'T15'] : ['T20', 'T19']).map(target);
+  }
+
+  function resizeTargets(targets, count) {
+    const result = targets.slice(0, count);
+    for (const point of presets('seven')) {
+      if (result.length >= count) break;
+      if (!result.some(existing => fieldLabel(existing) === fieldLabel(point))) result.push(point);
+    }
+    return result;
+  }
+
+  function validTargets(targets) {
+    return Array.isArray(targets) && targets.length >= 1 && targets.length <= 7 && targets.every(p =>
+      p && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.hypot(p.x, p.y) <= 170 && typeof p.label === 'string');
+  }
+
+  function createSession(name, targets, config, id, date = new Date().toISOString()) {
+    if (!validTargets(targets)) throw new RangeError('Choose one to seven aim points inside the scoring board.');
+    DartsModel.make(config);
+    return {id, created: date, name: String(name || 'Practice session').slice(0, 80), targets: clone(targets), config: clone(config), entries: []};
+  }
+
+  function currentIndex(session) {
+    return Math.floor(session.entries.length / 3) % session.targets.length;
+  }
+
+  function add(session, landing) {
+    const hasPosition = Object.hasOwn(landing, 'x') || Object.hasOwn(landing, 'y');
+    if (hasPosition && (!Number.isFinite(landing.x) || !Number.isFinite(landing.y))) {
+      throw new RangeError('Landing coordinates must both be finite.');
+    }
+    const token = landing.label ?? fieldLabel(landing);
+    if (hasPosition && token !== fieldLabel(landing)) throw new RangeError('Landing field must match its coordinates.');
+    const result = field(token);
+    const entry = {target: currentIndex(session), label: token, score: result.score};
+    if (Number.isFinite(landing.x) && Number.isFinite(landing.y)) {
+      entry.x = landing.x;
+      entry.y = landing.y;
+    }
+    return {...session, entries: [...session.entries, entry]};
+  }
+
+  function summarize(session, targetIndex) {
+    const aim = session.targets[targetIndex];
+    const entries = session.entries.filter(entry => entry.target === targetIndex);
+    const points = entries.filter(entry => Number.isFinite(entry.x) && Number.isFinite(entry.y));
+    const count = entries.length;
+    const intendedField = fieldLabel(aim);
+    const total = entries.reduce((sum, entry) => sum + entry.score, 0);
+    let meanX = 0, meanY = 0, xx = 0, yy = 0;
+    points.forEach((point, index) => {
+      const dx = point.x - aim.x - meanX;
+      const dy = point.y - aim.y - meanY;
+      meanX += dx / (index + 1);
+      meanY += dy / (index + 1);
+      xx += dx * (point.x - aim.x - meanX);
+      yy += dy * (point.y - aim.y - meanY);
+    });
+    const distances = points.map(p => Math.hypot(p.x - aim.x - meanX, p.y - aim.y - meanY)).sort((a, b) => a - b);
+    const middle = Math.floor(points.length / 2);
+    const radius = points.length ? (points.length % 2 ? distances[middle] : (distances[middle - 1] + distances[middle]) / 2) : null;
+    return {count, total, average: count ? total / count : null,
+      hitRate: count ? entries.filter(entry => entry.label === intendedField).length / count : null,
+      coordinateCount: points.length, biasX: points.length ? meanX : null, biasY: points.length ? meanY : null,
+      sx: points.length > 1 ? Math.sqrt(Math.max(0, xx / (points.length - 1))) : null,
+      sy: points.length > 1 ? Math.sqrt(Math.max(0, yy / (points.length - 1))) : null, radius};
+  }
+
+  function decode(raw) {
+    if (!raw) return {sessions: [], activeId: null};
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.sessions)) throw new Error('Unrecognized practice history.');
+    for (const session of data.sessions) {
+      if (!session || typeof session.id !== 'string' || typeof session.created !== 'string' || !validTargets(session.targets)
+        || !Array.isArray(session.entries)) throw new Error('Unrecognized practice session.');
+      DartsModel.make(session.config);
+      session.entries.forEach((entry, index) => {
+        if (!entry || entry.target !== Math.floor(index / 3) % session.targets.length || field(entry.label).score !== entry.score
+          || (Object.hasOwn(entry, 'x') || Object.hasOwn(entry, 'y')) && (!Number.isFinite(entry.x) || !Number.isFinite(entry.y) || entry.label !== fieldLabel(entry))) {
+          throw new Error('Unrecognized practice dart.');
+        }
+      });
+    }
+    return data;
+  }
+
+  function mount({getConfig, getRankings, onChange}) {
+    const byId = id => document.getElementById(id);
+    let store = {sessions: [], activeId: null};
+    let activeId = null;
+    let setupTargets = presets('two');
+    let setupSelected = 0;
+    let settingUp = true;
+    let saved = true;
+    let predictions = new Map();
+    let message = '';
+    try { store = decode(localStorage.getItem(storageKey)); activeId = store.activeId; settingUp = !store.sessions.some(s => s.id === activeId); }
+    catch { saved = false; message = 'Practice history could not be loaded. This session stays in the current tab.'; }
+    const active = () => store.sessions.find(session => session.id === activeId);
+
+    function sync() {
+      if (!saved) return;
+      try { store = decode(localStorage.getItem(storageKey)); }
+      catch { saved = false; }
+    }
+
+    function persist() {
+      store.activeId = activeId;
+      if (saved) {
+        try { localStorage.setItem(storageKey, JSON.stringify(store)); }
+        catch { saved = false; }
+      }
+    }
+
+    function notify() {
+      update();
+      onChange();
+    }
+
+    function edit(transform) {
+      sync();
+      const session = active();
+      if (!session) { settingUp = true; notify(); return; }
+      store.sessions = store.sessions.map(item => item.id === activeId ? transform(session) : item);
+      message = '';
+      persist();
+      notify();
+    }
+
+    function fromRankings(rows) {
+      const points = rows.slice(0, 7).map(row => ({x: row.x, y: row.y, label: row.label || fieldLabel(row)}));
+      if (!validTargets(points)) { message = 'Find targets first, or place custom aim points.'; update(); return; }
+      setupTargets = points;
+      setupSelected = 0;
+      settingUp = true;
+      message = '';
+      byId('practice-preset').value = 'ranked';
+      byId('practice-setup').open = true;
+      rebuildTargets();
+      notify();
+    }
+
+    function rebuildTargets() {
+      byId('practice-target-count').value = setupTargets.length;
+      byId('practice-targets').replaceChildren();
+      setupTargets.forEach((point, index) => {
+        const row = document.createElement('div');
+        row.className = 'player-note';
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'secondary-button';
+        button.textContent = 'Target ' + (index + 1) + ' · ' + point.label;
+        button.setAttribute('aria-pressed', String(index === setupSelected));
+        button.onclick = () => { setupSelected = index; message = ''; rebuildTargets(); notify(); };
+        const axes = document.createElement('div'); axes.className = 'axes-grid';
+        for (const axis of ['x', 'y']) {
+          const label = document.createElement('label'); label.textContent = axis.toUpperCase() + ' (mm)';
+          const input = document.createElement('input'); input.type = 'number'; input.step = 'any'; input.min = '-170'; input.max = '170'; input.value = Number(point[axis].toFixed(4));
+          input.onchange = () => {
+            const next = {...point, [axis]: input.valueAsNumber};
+            if (!Number.isFinite(next[axis]) || Math.hypot(next.x, next.y) > 170) { input.value = Number(point[axis].toFixed(4)); message = 'Aim points must be inside the scoring board.'; update(); return; }
+            next.label = fieldLabel(next); setupTargets[index] = next; setupSelected = index;
+            message = '';
+            byId('practice-preset').value = 'custom'; rebuildTargets(); notify();
+          };
+          label.append(input); axes.append(label);
+        }
+        row.append(button, axes); byId('practice-targets').append(row);
+      });
+    }
+
+    function prediction(session, index) {
+      const key = session.id + ':' + index;
+      if (predictions.has(key)) return predictions.get(key);
+      const model = DartsModel.make(session.config), point = session.targets[index];
+      const value = {score: DartsModel.expected(model, point.x, point.y)};
+      if (globalThis.DartsVisit) {
+        const offsets = DartsVisit.offsets(model, 8192);
+        value.hitRate = DartsVisit.fields(offsets, point.x, point.y).get(fieldLabel(point)) ?? 0;
+      }
+      predictions.set(key, value);
+      return value;
+    }
+
+    function update() {
+      const session = active();
+      byId('practice-live').hidden = settingUp || !session;
+      byId('practice-setup').open = settingUp;
+      const select = byId('practice-history'); select.replaceChildren();
+      const blank = document.createElement('option'); blank.value = ''; blank.textContent = 'Set up a new session'; select.append(blank);
+      [...store.sessions].reverse().forEach(item => {
+        const option = document.createElement('option'); option.value = item.id;
+        option.textContent = new Date(item.created).toLocaleString() + ' · ' + item.name + ' · ' + item.entries.length + ' darts'; select.append(option);
+      });
+      select.value = settingUp ? '' : activeId;
+      byId('practice-status').textContent = message || (saved ? 'Sessions are saved in this browser.' : 'Browser storage is unavailable. This session stays in the current tab.');
+      if (settingUp || !session) return;
+      const targetIndex = currentIndex(session), aim = session.targets[targetIndex];
+      const dart = session.entries.length % 3 + 1;
+      byId('practice-current').textContent = aim.label + ' · dart ' + dart + ' of 3 · ' + session.entries.length + ' darts recorded';
+      byId('practice-frozen').textContent = 'Saved throw model · 50% radius ' + mm(DartsModel.make(session.config).radius) + ' mm. Scores use this session’s original model.';
+      byId('practice-undo').disabled = session.entries.length === 0;
+      byId('practice-results').replaceChildren();
+      session.targets.forEach((point, index) => {
+        const stats = summarize(session, index), predicted = prediction(session, index);
+        const row = document.createElement('div'); row.className = 'player-note';
+        const title = document.createElement('strong'); title.textContent = point.label + ' · ' + stats.count + ' darts';
+        const score = document.createElement('p'); score.className = 'field-help';
+        score.textContent = 'Average ' + (stats.average === null ? '—' : mm(stats.average)) + ' · predicted ' + mm(predicted.score) + ' points per dart';
+        const hit = document.createElement('p'); hit.className = 'field-help';
+        hit.textContent = 'Field hit rate ' + (stats.hitRate === null ? '—' : mm(stats.hitRate * 100) + '%') + (predicted.hitRate === undefined ? '' : ' · model estimate ' + mm(predicted.hitRate * 100) + '%');
+        const position = document.createElement('p'); position.className = 'field-help';
+        position.textContent = stats.coordinateCount
+          ? stats.coordinateCount + ' positions · average offset x ' + mm(stats.biasX) + ', y ' + mm(stats.biasY) + ' mm' : 'No landing positions recorded';
+        if (stats.coordinateCount > 1) position.textContent += ' · SD x ' + mm(stats.sx) + ', y ' + mm(stats.sy) + ' mm · median radius ' + mm(stats.radius) + ' mm';
+        row.append(title, score, hit, position); byId('practice-results').append(row);
+      });
+    }
+
+    byId('practice-preset').onchange = event => {
+      if (event.target.value === 'ranked') { fromRankings(getRankings().slice(0, 7)); return; }
+      if (event.target.value !== 'custom') setupTargets = presets(event.target.value);
+      setupSelected = 0; settingUp = true; message = ''; rebuildTargets(); notify();
+    };
+    byId('practice-target-count').onchange = event => {
+      const count = Number(event.target.value);
+      if (!Number.isInteger(count) || count < 1 || count > 7) { event.target.value = setupTargets.length; return; }
+      setupTargets = resizeTargets(setupTargets, count);
+      setupSelected = Math.min(setupSelected, count - 1); settingUp = true;
+      message = '';
+      byId('practice-preset').value = 'custom'; rebuildTargets(); notify();
+    };
+    byId('practice-start').onclick = () => {
+      const config = clone(getConfig() || defaultConfig);
+      const id = globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+      let session;
+      try { session = createSession(byId('practice-name').value, setupTargets, config, id); }
+      catch (error) { message = error.message; update(); return; }
+      sync(); store.sessions.push(session); activeId = id; settingUp = false; message = ''; persist(); notify();
+    };
+    byId('practice-history').onchange = event => {
+      sync(); activeId = event.target.value || activeId; settingUp = !event.target.value;
+      if (!settingUp && !active()) settingUp = true;
+      message = '';
+      persist(); rebuildTargets(); notify();
+    };
+    byId('practice-new').onclick = () => { settingUp = true; message = ''; rebuildTargets(); notify(); };
+    byId('practice-undo').onclick = () => edit(session => ({...session, entries: session.entries.slice(0, -1)}));
+    const fieldSelect = byId('practice-field');
+    for (const token of ['Miss', 'IB', 'OB', ...Array.from({length: 20}, (_, i) => ['S', 'T', 'D'].map(prefix => prefix + (20 - i))).flat()]) {
+      const option = document.createElement('option'); option.value = token; option.textContent = token === 'IB' ? 'Inner bull · 50' : token === 'OB' ? 'Outer bull · 25' : token;
+      fieldSelect.append(option);
+    }
+    byId('practice-field-entry').onsubmit = event => { event.preventDefault(); if (!settingUp) edit(session => add(session, {label: fieldSelect.value})); };
+    byId('practice-coordinate-entry').onsubmit = event => {
+      event.preventDefault();
+      const x = byId('practice-x').valueAsNumber, y = byId('practice-y').valueAsNumber;
+      if (!settingUp && Number.isFinite(x) && Number.isFinite(y)) edit(session => add(session, {x, y}));
+      event.target.reset();
+    };
+    window.addEventListener('storage', event => {
+      if (event.key !== storageKey && event.key !== null) return;
+      sync(); if (!active()) settingUp = true; notify();
+    });
+    rebuildTargets(); update();
+    return {
+      fromRankings,
+      model() { return settingUp || !active() ? DartsModel.make(getConfig() || defaultConfig) : DartsModel.make(active().config); },
+      board() {
+        const session = active();
+        if (settingUp || !session) return {aim: setupTargets[setupSelected], points: [], hint: 'Tap the board to place target ' + (setupSelected + 1) + '.', summary: setupTargets.length + ' targets · set up a session to record darts'};
+        const index = currentIndex(session), aim = session.targets[index];
+        return {aim, points: session.entries.filter(p => p.target === index && Number.isFinite(p.x) && Number.isFinite(p.y)),
+          hint: 'Aim at ' + aim.label + '. Mark dart ' + (session.entries.length % 3 + 1) + ' of 3 where it landed.', summary: session.entries.length + ' darts recorded · ' + aim.label + ' · dart ' + (session.entries.length % 3 + 1) + ' of 3'};
+      },
+      tap(x, y) {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (settingUp) {
+          if (Math.hypot(x, y) > 170) { message = 'Aim points must be inside the scoring board.'; update(); return; }
+          setupTargets[setupSelected] = {x, y, label: fieldLabel({x, y})};
+          message = '';
+          byId('practice-preset').value = 'custom'; rebuildTargets(); notify();
+        } else edit(session => add(session, {x, y}));
+      },
+    };
+  }
+  return {mount, presets, resizeTargets, field, createSession, currentIndex, add, summarize, decode, storageKey};
+})();
+
+</script>
 <script id="app-source">
 // SPDX-License-Identifier: MPL-2.0
 (() => {
@@ -2465,9 +4365,12 @@ globalThis.DartsRecording = (() => {
   let recordingCursor = {x: 0, y: 0};
   let aim = manualAim;
   let rankings = [];
+  let recommendations = [];
   let selected = -1;
-  let worker = null;
-  let workerUrl = null;
+  const searchJob = DartsJobs.slot();
+  const visitJob = DartsJobs.slot();
+  const mapJob = DartsJobs.slot();
+  let toleranceMap = null;
   let finiteCount = 100;
   let sample = null;
   let haltonStart = 1;
@@ -2526,6 +4429,9 @@ globalThis.DartsRecording = (() => {
   const signed = value => (value > 0 ? '+' : '') + format(value, 1);
   const inRange = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
   const label = value => ({IB: 'Inner bull', OB: 'Outer bull', Miss: 'Miss'})[value] || value;
+  const getConfig = () => usePlayer ? recording.fit.config : config;
+  const objective = () => $('rank-objective').value;
+  const isExercise = () => mode === 'practice' || mode === 'checkout';
 
   function presetKey() {
     if (usePlayer) return null;
@@ -2604,9 +4510,17 @@ globalThis.DartsRecording = (() => {
   }
 
   function render() {
+    if (isExercise()) {
+      const state = mode === 'practice' ? practice.board() : checkout.board();
+      $('board-hint').textContent = state.hint;
+      $('play-summary').textContent = state.summary;
+      boardView.draw({mode, aim: state.aim, model: null, density: false, hits: true,
+        points: state.points ?? [], rankings: [], selected: -1, tolerance: null});
+      return;
+    }
     if (mode === 'calibrate') {
       boardView.draw({mode, aim: recordingCursor, model: recording.model, density: $('cal-density').checked,
-        hits: true, points: recording.points, rankings: [], selected: -1});
+        hits: true, points: recording.points, rankings: [], selected: -1, tolerance: null});
       return;
     }
     if (!sample && (finiteCount !== null || $('hits').checked)) {
@@ -2630,14 +4544,23 @@ globalThis.DartsRecording = (() => {
     $('sample-info').textContent = details.join(' · ');
     $('reroll').disabled = finiteCount === null && !$('hits').checked;
     $('sampler').disabled = $('reroll').disabled;
-    boardView.draw({model, aim, mode, rankings, selected, density: $('density').checked,
+    const loss = $('tolerance-loss').valueAsNumber;
+    const tolerance = mode === 'rank' && $('tolerance').checked && toleranceMap &&
+      Number.isFinite(loss) && $('tolerance-loss').validity.valid
+      ? {map: toleranceMap, loss: objective() === 'threshold' ? loss / 100 : loss} : null;
+    const distances = tolerance && DartsBoard.toleranceDistances(tolerance.map, tolerance.loss, aim);
+    $('tolerance-distances').textContent = distances
+      ? 'From this aim, about ' + ['left', 'right', 'up', 'down'].map(dir =>
+        format(distances[dir], 0) + ' mm ' + dir).join(' · ') + ' before leaving the region.'
+      : tolerance ? 'The nearest grid cell to this aim is outside the estimated tolerance region.' : '';
+    boardView.draw({model, aim, mode, rankings, selected, density: $('density').checked, tolerance,
       hits: $('hits').checked, points: sample?.points ?? []});
   }
 
   function recalculate() {
     sample = null;
     cancelAnimationFrame(pendingFrame);
-    if (mode === 'calibrate') { render(); return; }
+    if (mode === 'calibrate' || isExercise()) { render(); return; }
     pendingFrame = requestAnimationFrame(() => {
       expected = physics.expected(model, aim.x, aim.y);
       render();
@@ -2656,6 +4579,7 @@ globalThis.DartsRecording = (() => {
 
   function displayRankings(results, message) {
     rankings = results;
+    if (results.length) recommendations = results;
     selected = -1;
     $('rank-list').replaceChildren();
     results.forEach((result, index) => {
@@ -2670,7 +4594,9 @@ globalThis.DartsRecording = (() => {
       target.textContent = label(result.label);
       const score = document.createElement('span');
       score.className = 'rank-score';
-      score.textContent = result.expected.toFixed(2) + ' pts';
+      score.textContent = objective() === 'mean' ? (3 * result.expected).toFixed(2) + ' pts/visit'
+        : objective() === 'median' ? result.value + ' pts/visit'
+          : result.value > 0 && result.value < 0.0001 ? (100 * result.value).toPrecision(2) + '%' : (100 * result.value).toFixed(2) + '%';
       button.append(number, target, score);
       button.addEventListener('click', () => {
         showResult(index);
@@ -2681,102 +4607,139 @@ globalThis.DartsRecording = (() => {
       });
       $('rank-list').append(button);
     });
-    const rounded = results.map(row => row.expected.toFixed(2));
+    const rounded = [...$('rank-list').querySelectorAll('.rank-score')].map(el => el.textContent);
     const tiedAtDisplayPrecision = new Set(rounded).size < rounded.length;
     $('rank-status').textContent = message + (tiedAtDisplayPrecision
-      ? ' Some targets tie to two decimal places.' : '');
+      ? ' Some targets tie at the displayed precision.' : '');
     if (mode === 'rank') {
       $('board-hint').textContent = results.length
         ? 'Select a ranked target to inspect its throws.'
         : 'The marker shows your last aim point until a target is found.';
     }
-    if (results.length) showResult(0);
+    $('visit-panel').hidden = true;
+    if (results.length) {
+      showResult(0);
+      function showVisits(visits) {
+        $('visit-panel').hidden = false;
+        // The expectation can be integrated directly with higher precision than
+        // the sampled histogram. Use it for display and the comparison sort.
+        comparison.set(results, visits.map((v, i) => ({...v, mean: 3 * results[i].expected})));
+      }
+      if (results.every(r => r.visit)) showVisits(results.map(r => r.visit));
+      else visitJob.run({kind: 'visits', config: getConfig(), rows: results}, showVisits,
+        error => { $('rank-status').textContent += ' Visit comparison unavailable. ' + error; });
+      updateTolerance();
+    }
   }
 
   function stopSearch() {
-    if (worker) worker.terminate();
-    worker = null;
-    if (workerUrl) URL.revokeObjectURL(workerUrl);
-    workerUrl = null;
+    searchJob.cancel();
+    visitJob.cancel();
+    mapJob.cancel();
+    $('cancel-search').hidden = true;
   }
 
   function refreshRanking() {
     stopSearch();
-    const key = mode === 'rank' ? presetKey() : null;
+    toleranceMap = null;
+    $('tolerance-status').textContent = '';
+    const key = mode === 'rank' && objective() === 'mean' ? presetKey() : null;
     $('search').disabled = Boolean(key);
     if (key) displayRankings(presets[key], 'Precomputed for this spread.');
     else displayRankings([], 'Choose Find best targets to rank this spread.');
   }
 
   function runSearch() {
+    if (objective() === 'threshold' && !$('rank-threshold').reportValidity()) return;
     stopSearch();
+    toleranceMap = null;
     $('search').disabled = true;
+    $('cancel-search').hidden = false;
     displayRankings([], 'Searching the board…');
     render();
-    function finish(message) {
-      stopSearch();
+    const options = {objective: objective(), threshold: $('rank-threshold').valueAsNumber};
+    searchJob.run({kind: 'ranking', config: getConfig(), options}, analysis => {
+      $('cancel-search').hidden = true;
       $('search').disabled = false;
-      $('rank-status').textContent = message;
-    }
-    try {
-      const source = [$('model-source').textContent, $('rank-source').textContent,
-        'self.onmessage = event => self.postMessage(DartsRank.search(event.data));'].join('\n');
-      workerUrl = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
-      const active = new Worker(workerUrl);
-      worker = active;
-      active.onmessage = event => {
-        if (worker !== active) return;
-        finish('');
-        displayRankings(event.data, 'Calculated for this spread.');
-      };
-      active.onerror = event => {
-        if (worker === active) finish('Search failed. ' + (event.message || 'Please try again.'));
-      };
-      active.postMessage(usePlayer ? recording.fit.config : config);
-    } catch (error) {
-      finish('Search unavailable. ' + error.message);
-    }
+      toleranceMap = analysis.map;
+      displayRankings(analysis.results, 'Calculated for this spread.');
+    }, error => {
+      $('cancel-search').hidden = true;
+      $('search').disabled = false;
+      $('rank-status').textContent = 'Search failed. ' + error;
+    }, fraction => { $('rank-status').textContent = 'Searching the board… ' + Math.round(100 * fraction) + '%'; });
+  }
+
+  function updateTolerance() {
+    const enabled = $('tolerance').checked;
+    $('tolerance-options').hidden = !enabled;
+    $('tolerance-status').textContent = '';
+    if (mode !== 'rank') return;
+    if (enabled && !toleranceMap && rankings.length && objective() === 'mean') {
+      $('tolerance-status').textContent = 'Calculating aim tolerance…';
+      mapJob.run({kind: 'mean-map', config: getConfig(), rows: rankings}, map => {
+        toleranceMap = map;
+        $('tolerance-status').textContent = '';
+        render();
+      }, error => { $('tolerance-status').textContent = 'Tolerance map unavailable. ' + error; });
+    } else if (enabled && !rankings.length) {
+      $('tolerance-status').textContent = 'The region appears after the target search.';
+    } else if (!enabled) mapJob.cancel();
+    render();
   }
 
   function changeConfig(patch) {
+    recommendations = [];
     usePlayer = false;
     config = {...config, ...patch};
     model = physics.make(config);
     updateInputs();
     refreshRanking();
     recalculate();
+    if (mode === 'checkout') checkout.calculate();
   }
 
   function setMode(next) {
+    if (mode === 'checkout' && next !== 'checkout') checkout.leave();
     if (next === 'aim') aim = manualAim;
     mode = next;
     panelScroll.settings = 0;
     panelScroll.board = 0;
     $('mobile-mode').value = next;
     $('mobile-record-summary').hidden = next !== 'calibrate';
-    for (const id of ['aim', 'rank', 'calibrate']) {
+    for (const id of ['aim', 'rank', 'calibrate', 'practice', 'checkout']) {
       $('mode-' + id).setAttribute('aria-pressed', String(next === id));
     }
     const calibrating = mode === 'calibrate';
-    $('board').setAttribute('aria-label', calibrating
+    $('board').setAttribute('aria-label', calibrating || isExercise()
       ? 'Record a dart landing. Click, or move the cursor with the arrow keys and press Enter to record.'
       : mode === 'rank' ? 'Ranked aim points. Use the arrow keys to select a result.'
         : 'Choose an aim point. Click the board or use the arrow keys to move.');
     $('rank-panel').hidden = next !== 'rank';
     $('calibration-panel').hidden = !calibrating;
-    for (const selector of ['.settings-panel', '.result-card', '.overlay-controls']) {
-      document.querySelector(selector).hidden = calibrating;
-    }
+    $('practice-panel').hidden = next !== 'practice';
+    $('checkout-panel').hidden = next !== 'checkout';
+    $('play-summary').hidden = !isExercise();
+    $('simulation-controls').hidden = isExercise();
+    $('settings-title').textContent = isExercise() ? 'Throw model' : 'Spread & simulation';
+    document.querySelector('.settings-panel').hidden = calibrating;
+    document.querySelector('.result-card').hidden = calibrating || isExercise();
+    document.querySelector('.overlay-controls').hidden = calibrating || isExercise();
     $('board-hint').textContent = next === 'aim'
       ? 'Select a spot on the board to aim there.'
       : calibrating ? 'Aim at the bull. Mark each dart where it landed.'
         : 'Select a ranked target to inspect its throws.';
     refreshRanking();
     recalculate();
+    if (mode === 'checkout') checkout.calculate();
   }
 
   const boardView = DartsBoard.mount($('board'), (x, y, action) => {
-    if (mode === 'calibrate') {
+    if (mode === 'practice') practice.tap(x, y);
+    else if (mode === 'checkout') {
+      const field = physics.board(x, y);
+      checkout.record(field.group === 'IB' || field.group === 'OB' ? field.group : field.label);
+    } else if (mode === 'calibrate') {
       if (action?.type === 'cursor') {
         recordingCursor = {x, y};
         render();
@@ -2802,6 +4765,7 @@ globalThis.DartsRecording = (() => {
   };
   function applyRecording(next) {
     if (!recording.fit) return;
+    recommendations = [];
     usePlayer = true;
     model = recording.model;
     updateInputs();
@@ -2809,6 +4773,7 @@ globalThis.DartsRecording = (() => {
   }
   const recording = DartsRecording.mount(() => {
     const previouslyMeasured = usePlayer;
+    if (previouslyMeasured) recommendations = [];
     if (usePlayer) {
       usePlayer = Boolean(recording.fit);
       model = recording.model ?? physics.make(config);
@@ -2816,6 +4781,7 @@ globalThis.DartsRecording = (() => {
     updateInputs();
     if (previouslyMeasured && mode !== 'calibrate') refreshRanking();
     if (mode === 'calibrate' || previouslyMeasured) recalculate();
+    if (previouslyMeasured && mode === 'checkout') checkout.calculate();
   }, next => {
     applyRecording(next);
     if (page.dataset.layout === 'mobile') {
@@ -2824,15 +4790,41 @@ globalThis.DartsRecording = (() => {
     }
     if (next === 'rank') runSearch();
   });
+  const practice = DartsPractice.mount({getConfig, getRankings: () => recommendations,
+    onChange: () => { if (mode === 'practice') render(); }});
+  const checkout = DartsCheckoutUI.mount(getConfig, () => { if (mode === 'checkout') render(); });
+  const comparison = DartsComparison.mount(rows => {
+    practice.fromRankings(rows);
+    setMode('practice');
+    if (page.dataset.layout === 'mobile') showPanel('settings');
+  });
   $('mobile-mode').onchange = e => {
-    showPanel('board');
     setMode(e.target.value);
+    showPanel(isExercise() ? 'settings' : 'board');
   };
   $('cal-density').onchange = render;
-  $('mode-aim').onclick = () => setMode('aim');
-  $('mode-rank').onclick = () => setMode('rank');
-  $('mode-calibrate').onclick = () => setMode('calibrate');
+  for (const id of ['aim', 'rank', 'calibrate', 'practice', 'checkout']) {
+    $('mode-' + id).onclick = () => setMode(id);
+  }
+  $('rank-objective').onchange = () => {
+    const probability = objective() === 'threshold';
+    $('threshold-controls').hidden = !probability;
+    $('tolerance-label').textContent = probability ? 'Maximum loss (percentage points)' : 'Maximum loss (points per visit)';
+    $('tolerance-loss').max = probability ? '100' : '180';
+    $('tolerance-loss').value = '1';
+    recommendations = [];
+    refreshRanking();
+    recalculate();
+  };
+  $('rank-threshold').oninput = () => { recommendations = []; refreshRanking(); recalculate(); };
+  $('tolerance').onchange = updateTolerance;
+  $('tolerance-loss').oninput = render;
   $('search').onclick = runSearch;
+  $('cancel-search').onclick = () => {
+    stopSearch();
+    $('search').disabled = false;
+    $('rank-status').textContent = 'Search cancelled.';
+  };
   $('model-kind').onchange = e => {
     const kind = e.target.value;
     if (kind === 'player') { applyRecording(mode); return; }
@@ -2895,12 +4887,15 @@ globalThis.DartsRecording = (() => {
   };
   $('density').onchange = render;
   $('hits').onchange = render;
-  window.addEventListener('pagehide', stopSearch);
+  window.addEventListener('pagehide', () => { stopSearch(); checkout.leave(); });
   window.addEventListener('pageshow', event => {
-    if (event.persisted && mode === 'rank' && rankings.length === 0) {
-      refreshRanking();
+    if (!event.persisted) return;
+    if (mode === 'rank') {
+      if (rankings.length) displayRankings(rankings, 'Restored for this spread.');
+      else refreshRanking();
       recalculate();
     }
+    if (mode === 'checkout') checkout.calculate();
   });
   updateInputs();
   setMode('aim');

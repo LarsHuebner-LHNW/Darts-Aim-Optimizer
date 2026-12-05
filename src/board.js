@@ -18,6 +18,60 @@
     context.closePath();
   }
 
+  function toleranceDistances(map, loss, aim) {
+    if (!map || !Number.isFinite(map.step) || map.step <= 0
+      || !Number.isInteger(map.extent) || map.extent < 0
+      || !Number.isFinite(map.best) || !Number.isFinite(loss)
+      || !aim || !Number.isFinite(aim.x) || !Number.isFinite(aim.y)
+      || Math.hypot(aim.x, aim.y) > 170 || !map.values || typeof map.values.length !== "number") return null;
+
+    const side = map.extent * 2 + 1;
+    const threshold = map.best - loss;
+    const valuesAt = (row, column) => {
+      if (row < 0 || row >= side || column < 0 || column >= side) return undefined;
+      const values = map.values[row] && typeof map.values[row].length === "number"
+        ? map.values[row] : map.values;
+      return Number(values.length === side ? values[column] : values[row * side + column]);
+    };
+    const qualifies = (row, column) => {
+      const value = valuesAt(row, column);
+      return Number.isFinite(value) && value >= threshold;
+    };
+    const column = Math.round(aim.x / map.step + map.extent);
+    const row = Math.round(aim.y / map.step + map.extent);
+    if (!qualifies(row, column)) return null;
+
+    function runDistance(axis, direction) {
+      let currentRow = row;
+      let currentColumn = column;
+      let currentCoordinate = axis === "x" ? (column - map.extent) * map.step : (row - map.extent) * map.step;
+      const origin = axis === "x" ? aim.x : aim.y;
+      const fixed = axis === "x" ? aim.y : aim.x;
+      const circleEdge = Math.sqrt(Math.max(0, 170 * 170 - fixed * fixed));
+      const boardDistance = Math.max(0, direction * (direction * circleEdge - origin));
+
+      while (true) {
+        const nextRow = currentRow + (axis === "y" ? direction : 0);
+        const nextColumn = currentColumn + (axis === "x" ? direction : 0);
+        const boundary = currentCoordinate + direction * map.step / 2;
+        if (!qualifies(nextRow, nextColumn)) {
+          const gapDistance = Math.max(0, direction * (boundary - origin));
+          return Math.min(gapDistance, boardDistance);
+        }
+        currentRow = nextRow;
+        currentColumn = nextColumn;
+        currentCoordinate += direction * map.step;
+      }
+    }
+
+    return {
+      left: runDistance("x", -1),
+      right: runDistance("x", 1),
+      down: runDistance("y", -1),
+      up: runDistance("y", 1),
+    };
+  }
+
   function makeDensityCanvas(model, aim, width, height, unit) {
     // Limit fine sampling to the visible part of the distribution. A very
     // narrow grouping then occupies a small image even on a large display.
@@ -81,6 +135,8 @@
     let cameraY = 0;
     const pointers = new Map();
     let multiplePointers = false;
+    let practiceCursor = null;
+    let practiceCursorVisible = false;
 
     canvas.tabIndex = canvas.tabIndex < 0 ? 0 : canvas.tabIndex;
     canvas.setAttribute("role", "img");
@@ -228,6 +284,78 @@
         const layer = densityCanvas;
         context.drawImage(layer.canvas, layer.left, layer.top, layer.width, layer.height);
       }
+    }
+
+    function drawTolerance(tolerance, centerX, centerY, unit) {
+      const map = tolerance?.map;
+      if (!map || !Number.isFinite(map.step) || map.step <= 0
+        || !Number.isInteger(map.extent) || map.extent < 0
+        || !Number.isFinite(map.best) || !Number.isFinite(tolerance.loss)
+        || !map.values || typeof map.values.length !== "number") return;
+
+      const side = map.extent * 2 + 1;
+      const minimum = map.best - tolerance.loss;
+      const hasErrors = map.errors && typeof map.errors.length === "number";
+      const bestError = Number.isFinite(map.bestError) && map.bestError >= 0 ? map.bestError : 0;
+      const normalRuns = [];
+      const uncertainRuns = [];
+
+      function valueAt(values, row, column) {
+        if (row < 0 || row >= side || column < 0 || column >= side) return undefined;
+        const rowValues = values[row] && typeof values[row].length === "number" ? values[row] : values;
+        return Number(rowValues.length === side ? rowValues[column] : rowValues[row * side + column]);
+      }
+
+      function cellType(row, column) {
+        const value = valueAt(map.values, row, column);
+        if (!Number.isFinite(value)) return 0;
+        const error = hasErrors ? valueAt(map.errors, row, column) : 0;
+        if (!Number.isFinite(error) || error < 0) return 0;
+        const overlapsCutoff = hasErrors
+          && error + bestError > 0
+          && value - error <= minimum + bestError
+          && value + error >= minimum - bestError;
+        if (overlapsCutoff) return 2;
+        // The nominal threshold remains the source of the distance estimate.
+        return value >= minimum ? 1 : 0;
+      }
+
+      for (let row = 0; row < side; row += 1) {
+        let runType = cellType(row, 0);
+        let runStart = 0;
+        for (let column = 1; column <= side; column += 1) {
+          const nextType = column < side ? cellType(row, column) : 0;
+          if (nextType === runType) continue;
+          if (runType !== 0) {
+            const x = (runStart - map.extent) * map.step - map.step / 2;
+            const y = (row - map.extent) * map.step - map.step / 2;
+            const run = runType === 1 ? normalRuns : uncertainRuns;
+            run.push(centerX + x * unit, centerY - (y + map.step) * unit,
+              (column - runStart) * map.step * unit, map.step * unit);
+          }
+          runType = nextType;
+          runStart = column;
+        }
+      }
+
+      if (normalRuns.length === 0 && uncertainRuns.length === 0) return;
+      context.save();
+      context.beginPath();
+      context.arc(centerX, centerY, globalThis.DartsModel.radii.do * unit, 0, Math.PI * 2);
+      context.clip();
+      for (const [runs, color] of [
+        [normalRuns, "rgba(74, 123, 205, 0.31)"],
+        [uncertainRuns, "rgba(164, 196, 239, 0.48)"],
+      ]) {
+        if (runs.length === 0) continue;
+        context.beginPath();
+        for (let index = 0; index < runs.length; index += 4) {
+          context.rect(runs[index], runs[index + 1], runs[index + 2], runs[index + 3]);
+        }
+        context.fillStyle = color;
+        context.fill();
+      }
+      context.restore();
     }
 
     function drawHits(points, centerX, centerY, unit) {
@@ -460,12 +588,37 @@
 
     function draw(nextState) {
       const oldMode = state.mode;
+      const oldAim = state.aim && Number.isFinite(state.aim.x) && Number.isFinite(state.aim.y)
+        ? {x: state.aim.x, y: state.aim.y} : null;
       const previousRank = oldMode === "rank" ? state.rankings[state.selected] : null;
       const oldRankAim = previousRank ? {x: previousRank.x, y: previousRank.y} : null;
       if (nextState && typeof nextState === "object") Object.assign(state, nextState);
       resize();
+      const newAim = state.aim && Number.isFinite(state.aim.x) && Number.isFinite(state.aim.y)
+        ? {x: state.aim.x, y: state.aim.y} : null;
+      const playAimChanged = (state.mode === "practice" || state.mode === "checkout")
+        && (oldAim?.x !== newAim?.x || oldAim?.y !== newAim?.y);
+      if (state.mode === "practice" || state.mode === "checkout") {
+        if (playAimChanged) {
+          practiceCursor = state.aim ?? {x: 0, y: 0};
+          practiceCursorVisible = false;
+        } else if (oldMode !== state.mode || !practiceCursor) {
+          practiceCursor = state.cursor ?? state.aim ?? {x: 0, y: 0};
+          practiceCursorVisible = Boolean(state.cursor);
+        } else if (state.cursor) {
+          practiceCursor = state.cursor;
+          practiceCursorVisible = true;
+        }
+      } else {
+        practiceCursor = null;
+        practiceCursorVisible = false;
+      }
       if (zoomEnabled && oldMode !== state.mode) {
         focusCamera(state.mode === "calibrate" ? {x: 0, y: 0} : state.aim);
+      } else if (zoomEnabled && playAimChanged && newAim) {
+        // Practice rotations and completed checkout calculations change the
+        // active target. Keep it centered while preserving pan on redraws.
+        focusCamera(newAim);
       } else if (zoomEnabled && state.mode === "rank") {
         const selected = state.rankings[state.selected];
         const changed = selected && (!oldRankAim || selected.x !== oldRankAim.x || selected.y !== oldRankAim.y);
@@ -483,15 +636,21 @@
       drawBoard(centerX, centerY, unit);
 
       if (state.mode === "calibrate") {
+        drawTolerance(state.tolerance, centerX, centerY, unit);
         if (state.model) drawDensity(state.model, {x: 0, y: 0}, unit);
         drawObservations(state.observations ?? state.points, centerX, centerY, unit);
         drawCalibrationReticle(centerX, centerY);
         drawCalibrationCursor(state.aim, centerX, centerY, unit);
       } else {
+        drawTolerance(state.tolerance, centerX, centerY, unit);
         if (state.aim && state.model) drawDensity(state.model, state.aim, unit);
-        drawHits(state.points, centerX, centerY, unit);
+        if (state.mode === "practice") drawObservations(state.points, centerX, centerY, unit);
+        else drawHits(state.points, centerX, centerY, unit);
         if (state.mode === "rank") drawRankings(centerX, centerY, unit);
         else drawAim(state.aim, centerX, centerY, unit);
+        if ((state.mode === "practice" || state.mode === "checkout") && practiceCursorVisible) {
+          drawCalibrationCursor(practiceCursor, centerX, centerY, unit);
+        }
       }
     }
 
@@ -551,6 +710,12 @@
         if (typeof onAim === "function") onAim(point.x, point.y);
         return;
       }
+      if (state.mode === "practice" || state.mode === "checkout") {
+        practiceCursor = point;
+        practiceCursorVisible = false;
+        if (typeof onAim === "function") onAim(point.x, point.y);
+        return;
+      }
       if (state.mode === "rank") {
         const {centerX, centerY, unit} = viewGeometry();
         const x = centerX + point.x * unit;
@@ -593,6 +758,34 @@
     }
 
     function keyDown(event) {
+      if (state.mode === "practice" || state.mode === "checkout") {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+          event.preventDefault();
+          const current = practiceCursor ?? state.cursor ?? state.aim ?? {x: 0, y: 0};
+          const increment = event.shiftKey ? 5 : 1;
+          const next = {x: current.x, y: current.y};
+          if (event.key === "ArrowUp") next.y += increment;
+          if (event.key === "ArrowDown") next.y -= increment;
+          if (event.key === "ArrowLeft") next.x -= increment;
+          if (event.key === "ArrowRight") next.x += increment;
+          const view = viewGeometry();
+          next.x = Math.max(-view.centerX / view.unit, Math.min((width - view.centerX) / view.unit, next.x));
+          next.y = Math.max((view.centerY - height) / view.unit, Math.min(view.centerY / view.unit, next.y));
+          practiceCursor = next;
+          practiceCursorVisible = true;
+          draw();
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (!event.repeat && typeof onAim === "function") {
+            const point = practiceCursor ?? state.cursor ?? state.aim ?? {x: 0, y: 0};
+            practiceCursorVisible = false;
+            onAim(point.x, point.y);
+          }
+        }
+        return;
+      }
       if (state.mode === "calibrate") {
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
           event.preventDefault();
@@ -696,5 +889,5 @@
     };
   }
 
-  globalThis.DartsBoard = { mount };
+  globalThis.DartsBoard = { mount, toleranceDistances };
 })();

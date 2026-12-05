@@ -11,12 +11,26 @@ function makeBoard() {
   const listeners = new Map();
   const draws = [];
   const badges = [];
+  const toleranceCells = [];
+  const uncertainToleranceCells = [];
+  const circleRadii = [];
+  const labels = [];
+  let pendingRectangles = [];
   let resizeCallback;
   let bounds = {left: 0, top: 0, width: 500, height: 500};
   const context = {
-    beginPath() {}, arc() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {},
+    beginPath() { pendingRectangles = []; },
+    arc(_x, _y, radius) { circleRadii.push(radius); },
+    moveTo() {}, lineTo() {}, closePath() {}, clip() {},
+    rect(x, y, width, height) { pendingRectangles.push({x, y, width, height}); },
+    fill() {
+      if (this.fillStyle === "rgba(74, 123, 205, 0.31)") toleranceCells.push(...pendingRectangles);
+      if (this.fillStyle === "rgba(164, 196, 239, 0.48)") uncertainToleranceCells.push(...pendingRectangles);
+    },
+    stroke() {},
     save() {}, restore() {}, translate() {}, scale() {}, setTransform() {}, clearRect() {},
     fillText(text, x, y) {
+      labels.push(text);
       if (this.font === "bold 12px system-ui, sans-serif") badges.push({text, x, y});
     },
     createImageData(width, height) { return {data: new Uint8ClampedArray(width * height * 4)}; },
@@ -55,7 +69,9 @@ function makeBoard() {
     listeners.get(name)({pointerId: id, clientX: x, clientY: y, button: 0, ...extra});
   }
   return {
-    canvas, view, aimCalls, draws, badges, pointer,
+    canvas, view, DartsBoard: root.DartsBoard, aimCalls, draws, badges, pointer, toleranceCells,
+    uncertainToleranceCells, circleRadii, labels,
+    key(event) { listeners.get("keydown")({preventDefault() {}, repeat: false, shiftKey: false, ...event}); },
     resize(nextBounds) { bounds = nextBounds; resizeCallback(); },
   };
 }
@@ -219,4 +235,118 @@ test("resize preserves the zoomed board coordinate camera", () => {
   pointer("pointerup", 1, 300, 225);
   assert.ok(Math.abs(aimCalls.at(-1)[0] - 25) < 1e-8);
   assert.ok(Math.abs(aimCalls.at(-1)[1] + 10) < 1e-8);
+});
+
+test("tolerance map uses board millimetres, overlays only its loss region, and follows zoom", () => {
+  const {view, toleranceCells} = makeBoard();
+  const values = new Float32Array([0.4, 0.9, 0.8, 0.5, 1, 0.7, 0.1, 0.95, 0.3]);
+  const tolerance = {map: {step: 100, extent: 1, values, best: 1}, loss: 0.2};
+  view.draw({mode: "aim", model: {}, aim: {x: 0, y: 0}, tolerance});
+  const area = (cells) => cells.reduce((sum, cell) => sum + cell.width * cell.height, 0);
+  const baseArea = area(toleranceCells);
+  assert.ok(Math.abs(baseArea / (100 * 500 * 0.475 / 225.5) ** 2 - 4) < 1e-8);
+  const unzoomed = toleranceCells.map(cell => ({...cell}));
+  toleranceCells.length = 0;
+  view.setZoom(true);
+  toleranceCells.length = 0;
+  view.draw({tolerance});
+  assert.ok(Math.abs(area(toleranceCells) / baseArea - 16) < 1e-8);
+  assert.ok(Math.abs(toleranceCells[0].width - unzoomed[0].width * 4) < 1e-8);
+});
+
+test("tolerance errors render nominal cells normally and only near-cutoff failures as lighter blue", () => {
+  const {view, toleranceCells, uncertainToleranceCells} = makeBoard();
+  const values = new Float32Array([0, 0, 0, 9.5, 10, 8.95, 0, 9.15, Number.NaN]);
+  const errors = new Float32Array([0.05, 0.05, 0.05, 0.05, 0.2, 0.2, 0.05, 0.1, Number.POSITIVE_INFINITY]);
+  const tolerance = {
+    map: {step: 10, extent: 1, values, errors, best: 10, bestError: 0.1}, loss: 1,
+  };
+  view.draw({mode: "aim", aim: {x: 0, y: 0}, tolerance});
+  const countCells = cells => cells.reduce((sum, cell) => sum + cell.width * cell.height, 0)
+    / (10 * 500 * 0.475 / 225.5) ** 2;
+  assert.ok(Math.abs(countCells(toleranceCells) - 2) < 1e-8, "far-above-cutoff nominal cells use the normal fill");
+  assert.ok(Math.abs(countCells(uncertainToleranceCells) - 2) < 1e-8, "near-cutoff cells on either side use the uncertainty fill");
+});
+
+test("practice target rotation recenters zoom and resets its keyboard cursor", () => {
+  const {view, aimCalls, pointer, key} = makeBoard();
+  const t20 = {x: 0, y: 90};
+  const t19 = {x: -85, y: 52};
+  view.draw({mode: "practice", aim: t20});
+  view.setZoom(true);
+  key({key: "ArrowRight"});
+  view.draw({aim: t19});
+
+  pointer("pointerdown", 1, 250, 250);
+  pointer("pointerup", 1, 250, 250);
+  assert.deepEqual(aimCalls.at(-1), [t19.x, t19.y]);
+
+  key({key: "Enter"});
+  assert.deepEqual(aimCalls.at(-1), [t19.x, t19.y]);
+});
+
+test("practice and checkout taps include canvas misses; arrow keys move a cursor until Enter", () => {
+  const {view, aimCalls, pointer, key, labels, circleRadii} = makeBoard();
+  view.draw({mode: "practice", aim: {x: 0, y: 50}, points: [{x: 2, y: 3}, {x: 2, y: 3}]});
+  assert.ok(labels.includes("2"), "repeated real observations are count-labeled in practice mode");
+  assert.ok(circleRadii.includes(9.2), "the active aim point remains visible");
+  assert.ok(!circleRadii.includes(8), "practice mode has no bull calibration reticle");
+
+  key({key: "ArrowRight"});
+  assert.equal(aimCalls.length, 0, "moving the keyboard cursor does not register a tap");
+  key({key: "Enter"});
+  assert.equal(aimCalls.length, 1);
+  assert.ok(Math.abs(aimCalls[0][0] - 1) < 1e-8);
+  assert.ok(Math.abs(aimCalls[0][1] - 50) < 1e-8);
+
+  pointer("pointerdown", 1, 0, 0);
+  pointer("pointerup", 1, 0, 0);
+  assert.equal(aimCalls.length, 2);
+  assert.ok(Math.hypot(aimCalls[1][0], aimCalls[1][1]) > 225.5, "outside-board clicks still register as misses");
+
+  view.draw({mode: "checkout", aim: {x: 0, y: 0}});
+  key({key: "ArrowRight"});
+  key({key: " "});
+  assert.equal(aimCalls.length, 3);
+});
+
+test("tolerance distances follow asymmetric contiguous runs from the selected point", () => {
+  const {DartsBoard} = makeBoard();
+  const values = new Float32Array([
+    8, 8, 9.1, 8, 8,
+    8, 9.2, 9.2, 9.2, 8,
+    8, 9.5, 10, 9.1, 8.5,
+    8, 8, 9.8, 8, 8,
+    8, 8, 8, 8, 8,
+  ]);
+  const distances = DartsBoard.toleranceDistances(
+    {step: 10, extent: 2, best: 10, values}, 1, {x: 0, y: 0});
+  assert.equal(distances.left, 15);
+  assert.equal(distances.right, 15);
+  assert.equal(distances.down, 25);
+  assert.equal(distances.up, 15);
+});
+
+test("tolerance distances stop at a gap and do not join a separated island", () => {
+  const {DartsBoard} = makeBoard();
+  const values = new Float32Array(25).fill(0);
+  values[2 * 5 + 2] = 10;
+  values[2 * 5 + 4] = 10;
+  const distances = DartsBoard.toleranceDistances(
+    {step: 10, extent: 2, best: 10, values}, 1, {x: 0, y: 0});
+  assert.equal(distances.right, 5);
+  assert.equal(distances.left, 5);
+  assert.equal(distances.up, 5);
+  assert.equal(distances.down, 5);
+});
+
+test("tolerance distances return null without a qualifying nearest cell and stop at board edge", () => {
+  const {DartsBoard} = makeBoard();
+  const empty = {step: 10, extent: 1, best: 10, values: new Float32Array(9)};
+  assert.equal(DartsBoard.toleranceDistances(empty, 1, {x: 0, y: 0}), null);
+  assert.equal(DartsBoard.toleranceDistances({...empty, values: new Float32Array()}, 1, {x: 0, y: 0}), null);
+
+  const full = {step: 10, extent: 20, best: 10, values: new Float32Array(41 * 41).fill(10)};
+  const distances = DartsBoard.toleranceDistances(full, 0, {x: 160, y: 0});
+  assert.ok(Math.abs(distances.right - 10) < 1e-8);
 });
