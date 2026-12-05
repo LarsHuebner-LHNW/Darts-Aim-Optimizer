@@ -41,6 +41,25 @@ This example uses 24 synthetic landings to illustrate how the app estimates both
 
 The skew fit tries downward shape strengths 0.5, 1, 2, 4 and 8 with independent horizontal and vertical errors. The fit uses a minimum axis standard deviation of 0.5 mm (or 0.1% of the largest marginal sample standard deviation if greater) to handle near-collinear clicks. The panel flags fits that use this floor. Identical landings alone cannot determine a two-dimensional spread.
 
+## Optional Autodarts camera input
+
+With an Autodarts Board Manager 2.1.0 setup, the cameras can enter your real throws in **Aim determination**, **Practice**, and **Checkouts**. Autodarts handles camera calibration and dart detection. The optional helper reads detected throws over your local network. The standalone HTML and GitHub Pages version still support manual entry.
+
+1. Start detection in Autodarts. On the board computer, open the Darts Aim Optimizer project folder and run the following with **Node.js 22.4 or newer**. The helper uses Node’s built-in WebSocket client and needs no npm packages.
+
+   ```sh
+   node scripts/autodarts.cjs
+   ```
+
+2. Open the address printed by the helper (by default `http://127.0.0.1:8731/`). Choose **Aim determination**, or start a practice session or checkout visit. Under the board, open **Autodarts camera input** and select **Connect board**. Wait for **Connected** before throwing.
+3. In aim determination, aim every dart at the inner bull. In practice, follow the red dot as it moves after each three-dart visit. In checkouts, the reported field advances the visit. Use the existing undo and manual controls to correct a misread. Changing modes or reloading the page disconnects camera input. Each helper serves one recording tab or device at a time.
+
+**For a phone**, run `node scripts/autodarts.cjs --host 0.0.0.0` on the board computer and open the printed LAN address on your phone over the same Wi-Fi. This makes the helper available on your local network. **For a board on another computer**, pass its Board Manager address, for example `node scripts/autodarts.cjs --board http://192.168.1.20:3180`. Keep using the same browser and helper address to resume sessions. Browser storage is separate for the helper, GitHub Pages, and a directly opened file.
+
+**What gets recorded.** The helper converts Autodarts coordinates to millimetres from the bull, using 170 mm for the outer double radius and positive Y toward 20. A measured off-board landing counts toward your spread. A bounce-out or failed detection scores zero in practice and checkouts and supplies no position for the fit. Practice uses the field Autodarts called for scoring and the measured coordinates for scatter, including when a point lies close to a wire. Before interpreting a small left/right or up/down bias, check camera calibration against a few known landing positions.
+
+The integration reads the local Board Manager state and throw events. On connection or reconnection it takes the darts already present as a baseline. Clear the board normally between visits so the next set of darts can be distinguished from repeated camera snapshots. Compatibility was checked with a published Board Manager 2.1.0 recording and a simulated board. Other protocol versions and physical hardware need separate verification. [Autodarts Board Manager guide](https://docs.autodarts.com/getting-started/detection/autodarts-desktop/) · [Recorded 2.1.0 board events](https://github.com/Dennis-Otto/homedarts-for-autodarts/blob/main/tests/fixtures/board_manager_2.1.0_misses.jsonl)
+
 ## Spread
 
 The **50% radius** is the median distance from the *mean landing position*, including misses. A circular Gaussian has the same standard deviation σ along each axis and a 50% radius of σ × √(2 ln 2).
@@ -120,7 +139,7 @@ node --test tests/*.test.cjs
 node scripts/build.cjs
 ```
 
-After changing board geometry, model definitions or the mean-score ranking algorithm, run `node scripts/precompute.cjs` before rebuilding. Run `node scripts/build.cjs --check` to check that the standalone file matches its sources. End users need only the resulting HTML file.
+After changing board geometry, model definitions or the mean-score ranking algorithm, run `node scripts/precompute.cjs` before rebuilding. Run `node scripts/build.cjs --check` to check that the standalone file matches its sources. Manual play needs only the resulting HTML file. Camera input also uses `scripts/autodarts.cjs` and `scripts/autodarts-events.cjs` on the helper computer.
 
 ## GitHub Pages
 

@@ -163,7 +163,7 @@
 
   function render() {
     if (isExercise()) {
-      const state = mode === 'practice' ? practice.board() : checkout.board();
+      const state = mode === 'practice' ? practice.board(camera.ready) : checkout.board(camera.ready);
       $('board-hint').textContent = state.hint;
       $('play-summary').textContent = state.summary;
       boardView.draw({mode, aim: state.aim, model: null, density: false, hits: true,
@@ -171,6 +171,8 @@
       return;
     }
     if (mode === 'calibrate') {
+      $('board-hint').textContent = camera.ready ? 'Aim at the inner bull. Autodarts records each landing.'
+        : 'Aim at the bull. Mark each dart where it landed.';
       boardView.draw({mode, aim: recordingCursor, model: recording.model, density: $('cal-density').checked,
         hits: true, points: recording.points, rankings: [], selected: -1, tolerance: null});
       return;
@@ -355,6 +357,7 @@
     if (mode === 'checkout' && next !== 'checkout') checkout.leave();
     if (next === 'aim') aim = manualAim;
     mode = next;
+    camera.setMode(next);
     panelScroll.settings = 0;
     panelScroll.board = 0;
     $('mobile-mode').value = next;
@@ -445,6 +448,19 @@
   const practice = DartsPractice.mount({getConfig, getRankings: () => recommendations,
     onChange: () => { if (mode === 'practice') render(); }});
   const checkout = DartsCheckoutUI.mount(getConfig, () => { if (mode === 'checkout') render(); });
+  const camera = DartsAutodarts.mount(dart => {
+    if (mode === 'calibrate') {
+      if (!dart.position) return 'No landing position for this dart. Spread measurement skipped.';
+      recording.add(dart.position.x, dart.position.y);
+    } else if (mode === 'practice') {
+      if (!practice.recordDetected(dart)) return 'Start or resume a practice session to record throws.';
+    } else if (mode === 'checkout') {
+      if (!checkout.recordDetected(dart)) return 'Plan an active checkout visit to record throws.';
+    }
+    return 'Recorded ' + label(dart.field) + (dart.position
+      ? ' · x ' + format(dart.position.x, 1) + ', y ' + format(dart.position.y, 1) + ' mm.'
+      : ' · no measured position.');
+  }, () => { if (isExercise() || mode === 'calibrate') render(); });
   const comparison = DartsComparison.mount(rows => {
     practice.fromRankings(rows);
     setMode('practice');
@@ -539,7 +555,7 @@
   };
   $('density').onchange = render;
   $('hits').onchange = render;
-  window.addEventListener('pagehide', () => { stopSearch(); checkout.leave(); });
+  window.addEventListener('pagehide', () => { camera.disconnect(); stopSearch(); checkout.leave(); });
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
     if (mode === 'rank') {

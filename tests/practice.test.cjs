@@ -2,6 +2,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 require('../src/model.js');
 require('../src/practice.js');
 const P = globalThis.DartsPractice;
@@ -100,4 +103,87 @@ test('practice rejects invalid targets and corrupt history instead of mixing sco
   const session = P.createSession('Bad data', P.presets('two'), config, 'one');
   session.entries.push({target: 1, label: 'T20', score: 60});
   assert.throws(() => P.decode(JSON.stringify({sessions: [session], activeId: 'one'})));
+});
+
+test('camera entries preserve the detected field and measured point even across a scoring wire', () => {
+  let session = P.createSession('Camera', [{x: 0, y: 103.4, label: 'T20'}], config, 'camera');
+  session = P.addDetected(session, {field: 'S20', position: {x: 0, y: 103.4}});
+  assert.deepEqual(session.entries[0], {target: 0, label: 'S20', score: 20, source: 'autodarts', x: 0, y: 103.4});
+  const statistics = P.summarize(session, 0);
+  assert.equal(statistics.average, 20);
+  assert.equal(statistics.coordinateCount, 1);
+  assert.equal(statistics.biasX, 0);
+  assert.equal(statistics.biasY, 0);
+  assert.equal(statistics.hitRate, 0);
+  const store = {sessions: [session], activeId: 'camera'};
+  assert.deepEqual(P.decode(JSON.stringify(store)), store);
+});
+
+test('unplaced camera misses count as zero and never create a bull position', () => {
+  let session = P.createSession('Camera misses', [{x: 0, y: 0, label: 'IB'}], config, 'camera');
+  session = P.addDetected(session, {field: 'Miss', position: null});
+  session = P.addDetected(session, {field: 'IB', position: {x: 0, y: 0}});
+  const stats = P.summarize(session, 0);
+  assert.equal(stats.count, 2);
+  assert.equal(stats.coordinateCount, 1);
+  assert.equal(stats.average, 25);
+  assert.equal(stats.hitRate, 0.5);
+  assert.ok(!Object.hasOwn(session.entries[0], 'x'));
+  assert.throws(() => P.addDetected(session, {field: 'T21', position: null}));
+  assert.throws(() => P.addDetected(session, {field: 'T20', position: {x: 3}}), /finite/);
+  session.entries[0].source = 'unknown';
+  assert.throws(() => P.decode(JSON.stringify({sessions: [session], activeId: 'camera'})), /Unrecognized/);
+});
+
+test('camera persistence validates score and coordinates independently while retaining old recordings', () => {
+  const session = P.addDetected(P.createSession('Camera integrity', P.presets('two'), config, 'camera'),
+    {field: 'D20', position: {x: 0, y: 0}});
+  const store = {sessions: [session], activeId: 'camera'};
+  session.entries[0].score = 50;
+  assert.throws(() => P.decode(JSON.stringify(store)), /Unrecognized/);
+  session.entries[0].score = 40;
+  delete session.entries[0].y;
+  assert.throws(() => P.decode(JSON.stringify(store)), /Unrecognized/);
+  const previous = P.add(P.createSession('Previous', P.presets('two'), config, 'old'), {label: 'S20'});
+  assert.deepEqual(P.decode(JSON.stringify({sessions: [previous], activeId: 'old'})).sessions[0], previous);
+});
+
+test('mounted practice records camera darts only into a started session and resumes them from storage', () => {
+  const elements = new Map();
+  let stored = null;
+  function element() {
+    return {value: '', children: [], options: [],
+      append(...children) { this.children.push(...children); },
+      replaceChildren() { this.children = []; }, setAttribute() {}};
+  }
+  const byId = id => {
+    if (!elements.has(id)) elements.set(id, element());
+    return elements.get(id);
+  };
+  const context = vm.createContext({document: {getElementById: byId, createElement: element},
+    localStorage: {getItem: () => stored, setItem(key, value) { stored = value; }},
+    window: {addEventListener() {}}, crypto: {randomUUID: () => 'camera-session'}});
+  for (const source of ['model.js', 'practice.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src', source), 'utf8'), context);
+  }
+  const mount = () => context.DartsPractice.mount({getConfig: () => config, getRankings: () => [], onChange() {}});
+  let practice = mount();
+  assert.equal(practice.recordDetected({field: 'T20', position: {x: 0, y: 103.4}}), false);
+  byId('practice-start').onclick();
+  assert.equal(practice.recordDetected({field: 'S20', position: {x: 0, y: 103.4}}), true);
+  assert.equal(practice.recordDetected({field: 'Miss', position: null}), true);
+  assert.equal(practice.recordDetected({field: 'T20', position: {x: 1, y: 103.4}}), true);
+  assert.equal(practice.board().aim.label, 'T19');
+  assert.equal(practice.recordDetected({field: 'T21', position: null}), false);
+  practice = mount();
+  assert.match(practice.board().summary, /3 darts recorded/);
+  assert.equal(practice.board().aim.label, 'T19');
+  const entries = JSON.parse(stored).sessions[0].entries;
+  assert.equal(entries.length, 3);
+  assert.equal(entries[0].label, 'S20');
+  assert.equal(entries[0].source, 'autodarts');
+  assert.ok(!Object.hasOwn(entries[1], 'x'));
+  byId('practice-new').onclick();
+  assert.equal(practice.recordDetected({field: 'T19', position: null}), false);
+  assert.equal(JSON.parse(stored).sessions[0].entries.length, 3);
 });

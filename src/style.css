@@ -16,7 +16,7 @@
 body { margin: 0; min-width: 320px; }
 button, input, select { font: inherit; color: inherit; }
 button, select, summary, input[type=range] { cursor: pointer; }
-button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible {
   outline: 3px solid #408b65;
   outline-offset: 3px;
 }
@@ -95,6 +95,10 @@ button:disabled, select:disabled { opacity: .58; cursor: default; }
 .rank-panel { order: -1; }
 #practice-panel, #checkout-panel { order: -1; }
 .play-summary { margin-top: 12px; color: var(--forest); font-weight: 600; }
+.camera-input { margin-top: 12px; }
+.camera-input summary { font-weight: 650; color: var(--forest); }
+.camera-input button { margin-top: 10px; }
+.camera-input code { overflow-wrap: anywhere; }
 .checkout-status { margin-top: 14px; padding: 10px; background: #edf4e9; border-radius: 7px; font-size: 14px; line-height: 1.5; }
 #checkout-branches h3 { font-size: 14px; margin: 15px 0 6px; }
 #checkout-followups { padding-left: 20px; font-size: 13px; line-height: 1.6; margin: 0; }
@@ -140,8 +144,9 @@ button:disabled, select:disabled { opacity: .58; cursor: default; }
 .cal-fit-summary { margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .player-note { padding: 9px 10px; margin-top: 11px; color: #52635a; background: #eff4ed; border-radius: 7px; font-size: 11px; line-height: 1.45; }
 .footer-note { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; color: var(--muted); font-size: 12px; }
-.layout-switch { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--forest); background: var(--surface); }
-.layout-switch:hover, .board-zoom:hover:not([aria-pressed=true]) { background: #edf4e9; }
+.header-actions { display: flex; align-items: center; gap: 6px; }
+.header-icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--forest); background: var(--surface); }
+.header-icon:hover, .board-zoom:hover:not([aria-pressed=true]) { background: #edf4e9; }
 .device-icon { display: block; position: relative; width: 13px; height: 21px; border: 2px solid currentColor; border-radius: 4px; }
 .device-icon::after { content: ""; position: absolute; width: 5px; height: 2px; left: 50%; bottom: 1px; transform: translateX(-50%); background: currentColor; border-radius: 2px; }
 html[data-layout="mobile"] .device-icon { width: 23px; height: 16px; margin-bottom: 4px; border-radius: 3px; }
@@ -183,7 +188,7 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
 
 @media (max-width: 880px) {
   html[data-layout="desktop"] .topbar { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding-block: 10px; }
-  html[data-layout="desktop"] .layout-switch { grid-column: 2; grid-row: 1; }
+  html[data-layout="desktop"] .header-actions { grid-column: 2; grid-row: 1; }
   html[data-layout="desktop"] .mode-bar { grid-column: 1/-1; }
   html[data-layout="desktop"] .workspace { grid-template-columns: minmax(318px, 1.6fr) minmax(290px, 1fr); overflow-x: auto; padding-bottom: 5px; }
   html[data-layout="desktop"] .footer-note { flex-wrap: wrap; }

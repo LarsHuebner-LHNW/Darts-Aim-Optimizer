@@ -22,6 +22,7 @@ function buildPage() {
     '<script type="text/plain" id="rank-source">\n' + read('rank.js') + '\n</script>',
     script('board.js', 'board-source'),
     script('recording.js', 'recording-source'),
+    script('autodarts.js', 'autodarts-source'),
     script('jobs.js', 'jobs-source'),
     script('checkout-ui.js', 'checkout-ui-source'),
     script('comparison.js', 'comparison-source'),

@@ -27,7 +27,7 @@
 body { margin: 0; min-width: 320px; }
 button, input, select { font: inherit; color: inherit; }
 button, select, summary, input[type=range] { cursor: pointer; }
-button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible {
   outline: 3px solid #408b65;
   outline-offset: 3px;
 }
@@ -106,6 +106,10 @@ button:disabled, select:disabled { opacity: .58; cursor: default; }
 .rank-panel { order: -1; }
 #practice-panel, #checkout-panel { order: -1; }
 .play-summary { margin-top: 12px; color: var(--forest); font-weight: 600; }
+.camera-input { margin-top: 12px; }
+.camera-input summary { font-weight: 650; color: var(--forest); }
+.camera-input button { margin-top: 10px; }
+.camera-input code { overflow-wrap: anywhere; }
 .checkout-status { margin-top: 14px; padding: 10px; background: #edf4e9; border-radius: 7px; font-size: 14px; line-height: 1.5; }
 #checkout-branches h3 { font-size: 14px; margin: 15px 0 6px; }
 #checkout-followups { padding-left: 20px; font-size: 13px; line-height: 1.6; margin: 0; }
@@ -151,8 +155,9 @@ button:disabled, select:disabled { opacity: .58; cursor: default; }
 .cal-fit-summary { margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .player-note { padding: 9px 10px; margin-top: 11px; color: #52635a; background: #eff4ed; border-radius: 7px; font-size: 11px; line-height: 1.45; }
 .footer-note { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; color: var(--muted); font-size: 12px; }
-.layout-switch { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--forest); background: var(--surface); }
-.layout-switch:hover, .board-zoom:hover:not([aria-pressed=true]) { background: #edf4e9; }
+.header-actions { display: flex; align-items: center; gap: 6px; }
+.header-icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--forest); background: var(--surface); }
+.header-icon:hover, .board-zoom:hover:not([aria-pressed=true]) { background: #edf4e9; }
 .device-icon { display: block; position: relative; width: 13px; height: 21px; border: 2px solid currentColor; border-radius: 4px; }
 .device-icon::after { content: ""; position: absolute; width: 5px; height: 2px; left: 50%; bottom: 1px; transform: translateX(-50%); background: currentColor; border-radius: 2px; }
 html[data-layout="mobile"] .device-icon { width: 23px; height: 16px; margin-bottom: 4px; border-radius: 3px; }
@@ -194,7 +199,7 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
 
 @media (max-width: 880px) {
   html[data-layout="desktop"] .topbar { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding-block: 10px; }
-  html[data-layout="desktop"] .layout-switch { grid-column: 2; grid-row: 1; }
+  html[data-layout="desktop"] .header-actions { grid-column: 2; grid-row: 1; }
   html[data-layout="desktop"] .mode-bar { grid-column: 1/-1; }
   html[data-layout="desktop"] .workspace { grid-template-columns: minmax(318px, 1.6fr) minmax(290px, 1fr); overflow-x: auto; padding-bottom: 5px; }
   html[data-layout="desktop"] .footer-note { flex-wrap: wrap; }
@@ -288,7 +293,14 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
           <button class="mode-button" id="mode-practice" type="button" aria-pressed="false">Practice</button>
           <button class="mode-button" id="mode-checkout" type="button" aria-pressed="false">Checkouts</button>
       </div>
-      <button id="layout-switch" class="layout-switch" type="button" aria-label="Switch to mobile layout" title="Switch to mobile layout"><span class="device-icon" aria-hidden="true"></span></button>
+      <div class="header-actions">
+        <a class="header-icon" href="https://github.com/LarsHuebner-LHNW/Darts-Aim-Optimizer" target="_blank" rel="noopener noreferrer" aria-label="Darts Aim Optimizer on GitHub (opens in a new tab)">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+          </svg>
+        </a>
+        <button id="layout-switch" class="header-icon" type="button" aria-label="Switch to mobile layout" title="Switch to mobile layout"><span class="device-icon" aria-hidden="true"></span></button>
+      </div>
     </header>
     <div class="mobile-mode-select">
       <label class="visually-hidden" for="mobile-mode">Simulator mode</label>
@@ -349,6 +361,12 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
         </section>
         <p id="mobile-record-summary" class="mobile-record-summary" aria-live="polite" hidden>0 darts recorded</p>
         <div id="play-summary" class="panel play-summary" role="status" hidden></div>
+        <details id="autodarts-panel" class="panel camera-input" hidden>
+          <summary>Autodarts camera input</summary>
+          <button type="button" class="secondary-button" id="autodarts-toggle" hidden>Connect board</button>
+          <p id="autodarts-status" class="field-help" role="status" hidden></p>
+          <p id="autodarts-setup" class="field-help">For automatic recording, run <code>node scripts/autodarts.cjs</code> from the project folder on your board computer and open the address it prints. <a href="https://github.com/LarsHuebner-LHNW/Darts-Aim-Optimizer#optional-autodarts-camera-input">Setup instructions</a></p>
+        </details>
         <!-- SPDX-License-Identifier: MPL-2.0 -->
 <section id="visit-panel" class="visit-panel" aria-labelledby="visit-title" hidden>
   <div class="visit-heading">
@@ -472,6 +490,7 @@ html[data-layout="mobile"] .coordinate-inputs .secondary-button { grid-column: 1
       <ul id="checkout-followups"></ul>
     </div>
   </div>
+  <button id="checkout-undo" class="secondary-button" type="button" hidden>Undo last dart</button>
   <button id="checkout-next" class="secondary-button" type="button" hidden>Start next visit</button>
 </section>
 
@@ -3478,6 +3497,87 @@ globalThis.DartsRecording = (() => {
 })();
 
 </script>
+<script id="autodarts-source">
+// SPDX-License-Identifier: MPL-2.0
+globalThis.DartsAutodarts = (() => {
+  const modes = new Set(['calibrate', 'practice', 'checkout']);
+
+  function mount(onDart, onReadyChange) {
+    const panel = document.getElementById('autodarts-panel');
+    const button = document.getElementById('autodarts-toggle');
+    const status = document.getElementById('autodarts-status');
+    const hosted = Boolean(document.querySelector('meta[name="darts-autodarts"][content="1"]'));
+    let mode;
+    let stream = null;
+    let ready = false;
+    button.hidden = !hosted;
+    status.hidden = !hosted;
+    document.getElementById('autodarts-setup').hidden = hosted;
+    panel.open = hosted;
+
+    function setReady(next) {
+      if (ready === next) return;
+      ready = next;
+      onReadyChange();
+    }
+
+    function disconnect(message = 'Camera input is off.') {
+      stream?.close();
+      stream = null;
+      setReady(false);
+      button.textContent = 'Connect board';
+      status.textContent = message;
+    }
+
+    button.onclick = () => {
+      if (stream) { disconnect(); return; }
+      if (!hosted || !modes.has(mode)) return;
+      if (!window.EventSource) { disconnect('This browser does not support live board events.'); return; }
+      const current = new EventSource('/autodarts/events');
+      stream = current;
+      status.textContent = 'Connecting to the board…';
+      button.textContent = 'Disconnect board';
+      current.addEventListener('busy', () => {
+        if (stream === current) disconnect('Another tab or device is recording. Disconnect it, then try again.');
+      });
+      current.addEventListener('status', event => {
+        if (stream !== current) return;
+        const update = JSON.parse(event.data);
+        setReady(update.state === 'connected');
+        const instructions = {
+          calibrate: 'Aim at the inner bull. Each measured landing updates your recording.',
+          practice: 'Throws record during your active practice session.',
+          checkout: 'Throws record during your active checkout visit.',
+        };
+        status.textContent = ready ? 'Connected. ' + instructions[mode] : update.message || 'Waiting for the board…';
+      });
+      current.addEventListener('dart', event => {
+        if (stream !== current || !ready) return;
+        const dart = JSON.parse(event.data);
+        status.textContent = onDart(dart);
+      });
+      current.onerror = () => {
+        if (stream !== current) return;
+        setReady(false);
+        if (current.readyState === EventSource.CLOSED) disconnect('The helper closed the connection. Connect again to resume.');
+        else status.textContent = 'Connection lost. Waiting for the helper to reconnect…';
+      };
+    };
+
+    return {
+      get ready() { return ready; },
+      setMode(next) {
+        if (mode !== next) disconnect();
+        mode = next;
+        panel.hidden = !modes.has(mode);
+      },
+      disconnect,
+    };
+  }
+  return {mount};
+})();
+
+</script>
 <script id="jobs-source">
 // SPDX-License-Identifier: MPL-2.0
 // The same source runs in an inline Blob worker on file:// and on static hosts.
@@ -3557,6 +3657,8 @@ globalThis.DartsCheckoutUI = (() => {
     let startScore = 0;
     let plan = null;
     let pending = false;
+    let revision = 0;
+    let history = [];
     let status = 'Enter your score and darts in hand.';
 
     for (const token of ['Miss', 'IB', 'OB', ...['S','D','T'].flatMap(prefix =>
@@ -3570,18 +3672,21 @@ globalThis.DartsCheckoutUI = (() => {
       const playing = visit?.status === 'playing' && !pending && !!plan;
       $('checkout-play').hidden = !playing;
       $('checkout-next').hidden = !visit || !['bust','end'].includes(visit.status);
+      $('checkout-undo').hidden = history.length === 0;
       $('checkout-branches').hidden = !playing || !plan.followups?.length;
       onChange();
     }
 
     function calculate() {
       if (!visit || visit.status !== 'playing') return;
+      const currentRevision = ++revision;
       plan = null;
       pending = true;
       const {remaining, darts} = visit;
       const prefix = remaining + ' left · ' + darts + (darts === 1 ? ' dart' : ' darts');
       update(prefix + ' · Calculating…');
       job.run({kind: 'checkout', config: getConfig(), remaining, darts}, answer => {
+        if (currentRevision !== revision) return;
         plan = answer;
         pending = false;
         $('checkout-followups').replaceChildren();
@@ -3604,6 +3709,7 @@ globalThis.DartsCheckoutUI = (() => {
             target.y.toFixed(1) + ' mm)' + biasNote + ' · ' + percent(answer.probability) + ' to finish'
           : prefix + ' · No finish found in this visit. Record the landing to continue.');
       }, error => {
+        if (currentRevision !== revision) return;
         pending = false;
         update('Could not calculate this checkout. ' + error);
       });
@@ -3612,17 +3718,34 @@ globalThis.DartsCheckoutUI = (() => {
     function start(remaining, darts) {
       startScore = remaining;
       visit = {remaining, darts, status: 'playing'};
+      history = [];
       calculate();
     }
 
-    function record(field) {
-      if (pending || !plan || visit?.status !== 'playing') return;
-      visit = DartsCheckout.advance(visit.remaining, visit.darts, field, startScore);
+    function consume(field) {
+      if (visit?.status !== 'playing') return false;
+      let next;
+      try { next = DartsCheckout.advance(visit.remaining, visit.darts, field, startScore); }
+      catch (error) {
+        if (error instanceof RangeError || error instanceof TypeError) return false;
+        throw error;
+      }
+      revision++;
+      job.cancel();
+      pending = false;
+      history.push(visit);
+      visit = next;
       plan = null;
-      if (visit.status === 'playing') { calculate(); return; }
+      if (visit.status === 'playing') { calculate(); return true; }
       update(visit.status === 'checkout' ? 'Checkout on ' + name(field) + '.'
         : visit.status === 'bust' ? 'Bust. Next visit starts on ' + visit.remaining + '.'
         : 'Visit complete. ' + visit.remaining + ' points left.');
+      return true;
+    }
+
+    function record(field) {
+      if (pending || !plan) return false;
+      return consume(field);
     }
 
     $('checkout-form').onsubmit = event => {
@@ -3630,6 +3753,15 @@ globalThis.DartsCheckoutUI = (() => {
       start($('checkout-score').valueAsNumber, Number($('checkout-darts').value));
     };
     $('checkout-record').onclick = () => record($('checkout-field').value);
+    $('checkout-undo').onclick = () => {
+      if (!history.length) return;
+      revision++;
+      job.cancel();
+      pending = false;
+      visit = history.pop();
+      plan = null;
+      calculate();
+    };
     $('checkout-next').onclick = () => {
       $('checkout-score').value = visit.remaining;
       $('checkout-darts').value = '3';
@@ -3637,10 +3769,13 @@ globalThis.DartsCheckoutUI = (() => {
     };
     return {
       calculate, record,
-      leave() { job.cancel(); pending = false; },
-      board() {
+      recordDetected(detection) { return consume(detection?.field); },
+      leave() { revision++; job.cancel(); pending = false; },
+      board(cameraReady = false) {
+        const hint = cameraReady && visit?.status === 'playing' ? 'Autodarts is recording the next throw.'
+          : visit?.status === 'playing' && plan ? 'Mark where your dart landed.' : 'Plan a checkout visit in settings.';
         return {aim: plan?.aim ?? null, summary: status,
-          hint: visit?.status === 'playing' && plan ? 'Mark where your dart landed.' : 'Plan a checkout visit in settings.'};
+          hint};
       },
     };
   }
@@ -4037,6 +4172,7 @@ globalThis.DartsPractice = (() => {
   };
 
   function field(token) {
+    if (typeof token !== 'string') throw new RangeError('Choose a board field.');
     if (token === 'IB') return {label: token, score: 50};
     if (token === 'OB') return {label: token, score: 25};
     if (token === 'Miss') return {label: token, score: 0};
@@ -4089,11 +4225,24 @@ globalThis.DartsPractice = (() => {
     }
     const token = landing.label ?? fieldLabel(landing);
     if (hasPosition && token !== fieldLabel(landing)) throw new RangeError('Landing field must match its coordinates.');
+    return append(session, token, landing);
+  }
+
+  function addDetected(session, detection) {
+    const position = detection?.position;
+    if (position != null && (!Number.isFinite(position.x) || !Number.isFinite(position.y))) {
+      throw new RangeError('Detected coordinates must both be finite.');
+    }
+    return append(session, detection?.field, position, 'autodarts');
+  }
+
+  function append(session, token, position, source) {
     const result = field(token);
     const entry = {target: currentIndex(session), label: token, score: result.score};
-    if (Number.isFinite(landing.x) && Number.isFinite(landing.y)) {
-      entry.x = landing.x;
-      entry.y = landing.y;
+    if (source) entry.source = source;
+    if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
+      entry.x = position.x;
+      entry.y = position.y;
     }
     return {...session, entries: [...session.entries, entry]};
   }
@@ -4134,7 +4283,9 @@ globalThis.DartsPractice = (() => {
       DartsModel.make(session.config);
       session.entries.forEach((entry, index) => {
         if (!entry || entry.target !== Math.floor(index / 3) % session.targets.length || field(entry.label).score !== entry.score
-          || (Object.hasOwn(entry, 'x') || Object.hasOwn(entry, 'y')) && (!Number.isFinite(entry.x) || !Number.isFinite(entry.y) || entry.label !== fieldLabel(entry))) {
+          || (entry.source !== undefined && entry.source !== 'autodarts')
+          || (Object.hasOwn(entry, 'x') || Object.hasOwn(entry, 'y')) && (!Number.isFinite(entry.x) || !Number.isFinite(entry.y)
+            || (entry.source !== 'autodarts' && entry.label !== fieldLabel(entry)))) {
           throw new Error('Unrecognized practice dart.');
         }
       });
@@ -4178,11 +4329,12 @@ globalThis.DartsPractice = (() => {
     function edit(transform) {
       sync();
       const session = active();
-      if (!session) { settingUp = true; notify(); return; }
+      if (!session) { settingUp = true; notify(); return false; }
       store.sessions = store.sessions.map(item => item.id === activeId ? transform(session) : item);
       message = '';
       persist();
       notify();
+      return true;
     }
 
     function fromRankings(rows) {
@@ -4322,13 +4474,23 @@ globalThis.DartsPractice = (() => {
     rebuildTargets(); update();
     return {
       fromRankings,
+      recordDetected(detection) {
+        if (settingUp || !active()) return false;
+        try { return edit(session => addDetected(session, detection)); }
+        catch (error) {
+          if (error instanceof RangeError || error instanceof TypeError) return false;
+          throw error;
+        }
+      },
       model() { return settingUp || !active() ? DartsModel.make(getConfig() || defaultConfig) : DartsModel.make(active().config); },
-      board() {
+      board(cameraReady = false) {
         const session = active();
         if (settingUp || !session) return {aim: setupTargets[setupSelected], points: [], hint: 'Tap the board to place target ' + (setupSelected + 1) + '.', summary: setupTargets.length + ' targets · set up a session to record darts'};
         const index = currentIndex(session), aim = session.targets[index];
+        const dart = session.entries.length % 3 + 1;
         return {aim, points: session.entries.filter(p => p.target === index && Number.isFinite(p.x) && Number.isFinite(p.y)),
-          hint: 'Aim at ' + aim.label + '. Mark dart ' + (session.entries.length % 3 + 1) + ' of 3 where it landed.', summary: session.entries.length + ' darts recorded · ' + aim.label + ' · dart ' + (session.entries.length % 3 + 1) + ' of 3'};
+          hint: 'Aim at ' + aim.label + (cameraReady ? '. Autodarts is recording dart ' + dart + ' of 3.' : '. Mark dart ' + dart + ' of 3 where it landed.'),
+          summary: session.entries.length + ' darts recorded · ' + aim.label + ' · dart ' + dart + ' of 3'};
       },
       tap(x, y) {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -4341,7 +4503,7 @@ globalThis.DartsPractice = (() => {
       },
     };
   }
-  return {mount, presets, resizeTargets, field, createSession, currentIndex, add, summarize, decode, storageKey};
+  return {mount, presets, resizeTargets, field, createSession, currentIndex, add, addDetected, summarize, decode, storageKey};
 })();
 
 </script>
@@ -4511,7 +4673,7 @@ globalThis.DartsPractice = (() => {
 
   function render() {
     if (isExercise()) {
-      const state = mode === 'practice' ? practice.board() : checkout.board();
+      const state = mode === 'practice' ? practice.board(camera.ready) : checkout.board(camera.ready);
       $('board-hint').textContent = state.hint;
       $('play-summary').textContent = state.summary;
       boardView.draw({mode, aim: state.aim, model: null, density: false, hits: true,
@@ -4519,6 +4681,8 @@ globalThis.DartsPractice = (() => {
       return;
     }
     if (mode === 'calibrate') {
+      $('board-hint').textContent = camera.ready ? 'Aim at the inner bull. Autodarts records each landing.'
+        : 'Aim at the bull. Mark each dart where it landed.';
       boardView.draw({mode, aim: recordingCursor, model: recording.model, density: $('cal-density').checked,
         hits: true, points: recording.points, rankings: [], selected: -1, tolerance: null});
       return;
@@ -4703,6 +4867,7 @@ globalThis.DartsPractice = (() => {
     if (mode === 'checkout' && next !== 'checkout') checkout.leave();
     if (next === 'aim') aim = manualAim;
     mode = next;
+    camera.setMode(next);
     panelScroll.settings = 0;
     panelScroll.board = 0;
     $('mobile-mode').value = next;
@@ -4793,6 +4958,19 @@ globalThis.DartsPractice = (() => {
   const practice = DartsPractice.mount({getConfig, getRankings: () => recommendations,
     onChange: () => { if (mode === 'practice') render(); }});
   const checkout = DartsCheckoutUI.mount(getConfig, () => { if (mode === 'checkout') render(); });
+  const camera = DartsAutodarts.mount(dart => {
+    if (mode === 'calibrate') {
+      if (!dart.position) return 'No landing position for this dart. Spread measurement skipped.';
+      recording.add(dart.position.x, dart.position.y);
+    } else if (mode === 'practice') {
+      if (!practice.recordDetected(dart)) return 'Start or resume a practice session to record throws.';
+    } else if (mode === 'checkout') {
+      if (!checkout.recordDetected(dart)) return 'Plan an active checkout visit to record throws.';
+    }
+    return 'Recorded ' + label(dart.field) + (dart.position
+      ? ' · x ' + format(dart.position.x, 1) + ', y ' + format(dart.position.y, 1) + ' mm.'
+      : ' · no measured position.');
+  }, () => { if (isExercise() || mode === 'calibrate') render(); });
   const comparison = DartsComparison.mount(rows => {
     practice.fromRankings(rows);
     setMode('practice');
@@ -4887,7 +5065,7 @@ globalThis.DartsPractice = (() => {
   };
   $('density').onchange = render;
   $('hits').onchange = render;
-  window.addEventListener('pagehide', () => { stopSearch(); checkout.leave(); });
+  window.addEventListener('pagehide', () => { camera.disconnect(); stopSearch(); checkout.leave(); });
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
     if (mode === 'rank') {

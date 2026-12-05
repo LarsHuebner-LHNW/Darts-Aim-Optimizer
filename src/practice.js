@@ -11,6 +11,7 @@ globalThis.DartsPractice = (() => {
   };
 
   function field(token) {
+    if (typeof token !== 'string') throw new RangeError('Choose a board field.');
     if (token === 'IB') return {label: token, score: 50};
     if (token === 'OB') return {label: token, score: 25};
     if (token === 'Miss') return {label: token, score: 0};
@@ -63,11 +64,24 @@ globalThis.DartsPractice = (() => {
     }
     const token = landing.label ?? fieldLabel(landing);
     if (hasPosition && token !== fieldLabel(landing)) throw new RangeError('Landing field must match its coordinates.');
+    return append(session, token, landing);
+  }
+
+  function addDetected(session, detection) {
+    const position = detection?.position;
+    if (position != null && (!Number.isFinite(position.x) || !Number.isFinite(position.y))) {
+      throw new RangeError('Detected coordinates must both be finite.');
+    }
+    return append(session, detection?.field, position, 'autodarts');
+  }
+
+  function append(session, token, position, source) {
     const result = field(token);
     const entry = {target: currentIndex(session), label: token, score: result.score};
-    if (Number.isFinite(landing.x) && Number.isFinite(landing.y)) {
-      entry.x = landing.x;
-      entry.y = landing.y;
+    if (source) entry.source = source;
+    if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
+      entry.x = position.x;
+      entry.y = position.y;
     }
     return {...session, entries: [...session.entries, entry]};
   }
@@ -108,7 +122,9 @@ globalThis.DartsPractice = (() => {
       DartsModel.make(session.config);
       session.entries.forEach((entry, index) => {
         if (!entry || entry.target !== Math.floor(index / 3) % session.targets.length || field(entry.label).score !== entry.score
-          || (Object.hasOwn(entry, 'x') || Object.hasOwn(entry, 'y')) && (!Number.isFinite(entry.x) || !Number.isFinite(entry.y) || entry.label !== fieldLabel(entry))) {
+          || (entry.source !== undefined && entry.source !== 'autodarts')
+          || (Object.hasOwn(entry, 'x') || Object.hasOwn(entry, 'y')) && (!Number.isFinite(entry.x) || !Number.isFinite(entry.y)
+            || (entry.source !== 'autodarts' && entry.label !== fieldLabel(entry)))) {
           throw new Error('Unrecognized practice dart.');
         }
       });
@@ -152,11 +168,12 @@ globalThis.DartsPractice = (() => {
     function edit(transform) {
       sync();
       const session = active();
-      if (!session) { settingUp = true; notify(); return; }
+      if (!session) { settingUp = true; notify(); return false; }
       store.sessions = store.sessions.map(item => item.id === activeId ? transform(session) : item);
       message = '';
       persist();
       notify();
+      return true;
     }
 
     function fromRankings(rows) {
@@ -296,13 +313,23 @@ globalThis.DartsPractice = (() => {
     rebuildTargets(); update();
     return {
       fromRankings,
+      recordDetected(detection) {
+        if (settingUp || !active()) return false;
+        try { return edit(session => addDetected(session, detection)); }
+        catch (error) {
+          if (error instanceof RangeError || error instanceof TypeError) return false;
+          throw error;
+        }
+      },
       model() { return settingUp || !active() ? DartsModel.make(getConfig() || defaultConfig) : DartsModel.make(active().config); },
-      board() {
+      board(cameraReady = false) {
         const session = active();
         if (settingUp || !session) return {aim: setupTargets[setupSelected], points: [], hint: 'Tap the board to place target ' + (setupSelected + 1) + '.', summary: setupTargets.length + ' targets · set up a session to record darts'};
         const index = currentIndex(session), aim = session.targets[index];
+        const dart = session.entries.length % 3 + 1;
         return {aim, points: session.entries.filter(p => p.target === index && Number.isFinite(p.x) && Number.isFinite(p.y)),
-          hint: 'Aim at ' + aim.label + '. Mark dart ' + (session.entries.length % 3 + 1) + ' of 3 where it landed.', summary: session.entries.length + ' darts recorded · ' + aim.label + ' · dart ' + (session.entries.length % 3 + 1) + ' of 3'};
+          hint: 'Aim at ' + aim.label + (cameraReady ? '. Autodarts is recording dart ' + dart + ' of 3.' : '. Mark dart ' + dart + ' of 3 where it landed.'),
+          summary: session.entries.length + ' darts recorded · ' + aim.label + ' · dart ' + dart + ' of 3'};
       },
       tap(x, y) {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -315,5 +342,5 @@ globalThis.DartsPractice = (() => {
       },
     };
   }
-  return {mount, presets, resizeTargets, field, createSession, currentIndex, add, summarize, decode, storageKey};
+  return {mount, presets, resizeTargets, field, createSession, currentIndex, add, addDetected, summarize, decode, storageKey};
 })();

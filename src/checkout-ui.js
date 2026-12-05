@@ -11,6 +11,8 @@ globalThis.DartsCheckoutUI = (() => {
     let startScore = 0;
     let plan = null;
     let pending = false;
+    let revision = 0;
+    let history = [];
     let status = 'Enter your score and darts in hand.';
 
     for (const token of ['Miss', 'IB', 'OB', ...['S','D','T'].flatMap(prefix =>
@@ -24,18 +26,21 @@ globalThis.DartsCheckoutUI = (() => {
       const playing = visit?.status === 'playing' && !pending && !!plan;
       $('checkout-play').hidden = !playing;
       $('checkout-next').hidden = !visit || !['bust','end'].includes(visit.status);
+      $('checkout-undo').hidden = history.length === 0;
       $('checkout-branches').hidden = !playing || !plan.followups?.length;
       onChange();
     }
 
     function calculate() {
       if (!visit || visit.status !== 'playing') return;
+      const currentRevision = ++revision;
       plan = null;
       pending = true;
       const {remaining, darts} = visit;
       const prefix = remaining + ' left · ' + darts + (darts === 1 ? ' dart' : ' darts');
       update(prefix + ' · Calculating…');
       job.run({kind: 'checkout', config: getConfig(), remaining, darts}, answer => {
+        if (currentRevision !== revision) return;
         plan = answer;
         pending = false;
         $('checkout-followups').replaceChildren();
@@ -58,6 +63,7 @@ globalThis.DartsCheckoutUI = (() => {
             target.y.toFixed(1) + ' mm)' + biasNote + ' · ' + percent(answer.probability) + ' to finish'
           : prefix + ' · No finish found in this visit. Record the landing to continue.');
       }, error => {
+        if (currentRevision !== revision) return;
         pending = false;
         update('Could not calculate this checkout. ' + error);
       });
@@ -66,17 +72,34 @@ globalThis.DartsCheckoutUI = (() => {
     function start(remaining, darts) {
       startScore = remaining;
       visit = {remaining, darts, status: 'playing'};
+      history = [];
       calculate();
     }
 
-    function record(field) {
-      if (pending || !plan || visit?.status !== 'playing') return;
-      visit = DartsCheckout.advance(visit.remaining, visit.darts, field, startScore);
+    function consume(field) {
+      if (visit?.status !== 'playing') return false;
+      let next;
+      try { next = DartsCheckout.advance(visit.remaining, visit.darts, field, startScore); }
+      catch (error) {
+        if (error instanceof RangeError || error instanceof TypeError) return false;
+        throw error;
+      }
+      revision++;
+      job.cancel();
+      pending = false;
+      history.push(visit);
+      visit = next;
       plan = null;
-      if (visit.status === 'playing') { calculate(); return; }
+      if (visit.status === 'playing') { calculate(); return true; }
       update(visit.status === 'checkout' ? 'Checkout on ' + name(field) + '.'
         : visit.status === 'bust' ? 'Bust. Next visit starts on ' + visit.remaining + '.'
         : 'Visit complete. ' + visit.remaining + ' points left.');
+      return true;
+    }
+
+    function record(field) {
+      if (pending || !plan) return false;
+      return consume(field);
     }
 
     $('checkout-form').onsubmit = event => {
@@ -84,6 +107,15 @@ globalThis.DartsCheckoutUI = (() => {
       start($('checkout-score').valueAsNumber, Number($('checkout-darts').value));
     };
     $('checkout-record').onclick = () => record($('checkout-field').value);
+    $('checkout-undo').onclick = () => {
+      if (!history.length) return;
+      revision++;
+      job.cancel();
+      pending = false;
+      visit = history.pop();
+      plan = null;
+      calculate();
+    };
     $('checkout-next').onclick = () => {
       $('checkout-score').value = visit.remaining;
       $('checkout-darts').value = '3';
@@ -91,10 +123,13 @@ globalThis.DartsCheckoutUI = (() => {
     };
     return {
       calculate, record,
-      leave() { job.cancel(); pending = false; },
-      board() {
+      recordDetected(detection) { return consume(detection?.field); },
+      leave() { revision++; job.cancel(); pending = false; },
+      board(cameraReady = false) {
+        const hint = cameraReady && visit?.status === 'playing' ? 'Autodarts is recording the next throw.'
+          : visit?.status === 'playing' && plan ? 'Mark where your dart landed.' : 'Plan a checkout visit in settings.';
         return {aim: plan?.aim ?? null, summary: status,
-          hint: visit?.status === 'playing' && plan ? 'Mark where your dart landed.' : 'Plan a checkout visit in settings.'};
+          hint};
       },
     };
   }
